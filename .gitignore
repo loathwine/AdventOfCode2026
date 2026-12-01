@@ -17,8 +17,14 @@ project/plugins/project/
 *.iml
 
 .metals/
+project/metals.sbt
+project/project/
 .bloop/
 
 null/
 #Advent of Code puzzle inputs (not to be shared publicly)
 src/main/resources/*puzzle.txt
+
+# Advent of Code session cookie (secret)
+.aoc-session
+.aoc-last-request

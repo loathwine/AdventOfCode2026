@@ -4,7 +4,7 @@ import zio.*
 
 import DayCase.{Puzzle, Test}
 import aoc.common.ImplicitParser.{*, given}
-import aoc.common.Input.{InputString, ResourceInput}
+import aoc.common.Input.InputString
 import aoc.common.Parser
 
 object DayX extends Day:
@@ -21,5 +21,5 @@ object DayX extends Day:
 
   val cases: List[DayCase[P1, P2]] = List(
     Test("example", InputString("""""")),
-    Puzzle(ResourceInput("dayXpuzzle.txt"))
+    Puzzle(puzzleInput)
   )

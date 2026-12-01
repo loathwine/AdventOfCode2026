@@ -3,7 +3,7 @@ package aoc.day
 import zio.{Cause, Scope, Task, ZIO, ZIOAppArgs, ZIOAppDefault}
 import zio.Console.printLine
 
-import aoc.common.Tabulator
+import aoc.common.{Input, Tabulator}
 import aoc.common.Util.normalizeNewLine
 import aoc.day.Day.dayString
 import aoc.day.DayCase
@@ -23,6 +23,19 @@ trait Day extends ZIOAppDefault:
         _    <- printLine(table)
       yield ()
     }
+
+  /** Day number from object name, e.g. Day7 -> 7. */
+  lazy val dayNumber: Int =
+    val name = getClass.getSimpleName.stripSuffix("$")
+    name
+      .stripPrefix("Day")
+      .toIntOption
+      .getOrElse(
+        throw IllegalStateException(s"Can't infer day number from '$name', name it DayN or use Input.AocInput(n)")
+      )
+
+  /** Your personal puzzle input for this day, downloaded from adventofcode.com on first use. */
+  def puzzleInput: Input = Input.AocInput(dayNumber)
 
   def part1(in: String): Task[P1]
 
