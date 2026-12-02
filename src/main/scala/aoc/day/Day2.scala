@@ -40,12 +40,11 @@ object Day2 extends Day:
     def longest(at: Char, rem: Map[Char, PositiveInt], acc: Int): Int =
       if rem.isEmpty then acc
       else
-        val candidates = rem.keys.map(c => c -> waypoints.allDist(at, c)).toList.sortBy(_._2).reverse
+        val candidates    = rem.keys.map(c => c -> waypoints.allDist(at, c)).toList.sortBy(_._2).reverse
         val (first, dist) = candidates.head
         val count         = rem(first)
 
-        if first == at then
-          longest(at, rem.removed(at), acc + count * dist)
+        if first == at then longest(at, rem.removed(at), acc + count * dist)
         else
           longest(
             first,
@@ -59,6 +58,6 @@ object Day2 extends Day:
   val cases: List[DayCase[P1, P2]] = List(
     Test("example", InputString("""obbvb"""), 16),
     Test.applyP2("example2", InputString("rybryb"), 32),
-    Puzzle(puzzleInput, 3714)
+    Puzzle(puzzleInput, 3714, 6097)
   )
 end Day2
