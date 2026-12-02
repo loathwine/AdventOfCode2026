@@ -1,6 +1,6 @@
 // The simplest possible sbt build file is just one line:
 
-scalaVersion := "3.7.4"
+scalaVersion := "3.10.1"
 // That is, to create a valid sbt build, all you've got to do is define the
 // version of Scala you'd like your project to use.
 
@@ -23,10 +23,10 @@ version := "1.0"
 // You can define other libraries as dependencies in your build like this:
 libraryDependencies ++= Seq(
 //  "org.typelevel" %% "cats-core" % "2.9.0",
-  "dev.zio"              %% "zio"           % "2.1.23",
-  "dev.zio"              %% "zio-streams"   % "2.1.23",
-  "dev.zio"              %% "zio-prelude"   % "1.0.0-RC42",
-  "io.github.kitlangton" %% "neotype"       % "0.3.36",
+  "dev.zio"              %% "zio"           % "2.1.27",
+  "dev.zio"              %% "zio-streams"   % "2.1.27",
+  "dev.zio"              %% "zio-prelude"   % "1.0.0-RC49",
+  "io.github.kitlangton" %% "neotype"       % "0.7.2",
   "dev.optics"           %% "monocle-core"  % "3.3.0",
   "dev.optics"           %% "monocle-macro" % "3.3.0",
   // Breeze for matrix operations
@@ -35,9 +35,9 @@ libraryDependencies ++= Seq(
   // Scala 3 matrix operations
   "io.github.dieproht"   %% "matr-bundle"   % "0.0.7",
   // Image generation
-  "org.creativescala"    %% "doodle"        % "0.32.0",
+  "org.creativescala"    %% "doodle"        % "0.34.0",
   // Refined types
-  "io.github.iltotore"   %% "iron"          % "3.2.1",
+  "io.github.iltotore"   %% "iron"          % "3.4.1",
 )
 
 // IMPORTANT NOTE: while build files look _kind of_ like regular Scala, it's

@@ -3,7 +3,7 @@ package aoc.common
 import scala.util.{Success, Try}
 
 // Stolen from https://rosettacode.org/wiki/Chinese_remainder_theorem#Scala
-object ChineseRemainderTheorem extends App:
+object ChineseRemainderTheorem:
 
   def chineseRemainder(n: List[BigInt], a: List[BigInt]): Option[BigInt] =
     require(n.size == a.size)
@@ -32,8 +32,9 @@ object ChineseRemainderTheorem extends App:
       case _          => None
   end chineseRemainder
 
-  println(chineseRemainder(List(3, 5, 7), List(2, 3, 2)))
-  println(chineseRemainder(List(11, 12, 13), List(10, 4, 12)))
-  println(chineseRemainder(List(11, 22, 19), List(10, 4, 9)))
-  println(chineseRemainder(List(17, 13, 19), List(0, 11, 16)))
+  def main(args: Array[String]): Unit =
+    println(chineseRemainder(List(3, 5, 7), List(2, 3, 2)))
+    println(chineseRemainder(List(11, 12, 13), List(10, 4, 12)))
+    println(chineseRemainder(List(11, 22, 19), List(10, 4, 9)))
+    println(chineseRemainder(List(17, 13, 19), List(0, 11, 16)))
 end ChineseRemainderTheorem

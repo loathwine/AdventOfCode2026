@@ -31,6 +31,8 @@ object Input:
   val resourceDir = "src/main/resources"
 
   case class InputString(value: String) extends Input
+  object InputString:
+    def trimmed(value: String) = InputString(value.split("\n").map(_.trim()).mkString("\n"))
 
   case class ResourceInput(value: String) extends Input
 

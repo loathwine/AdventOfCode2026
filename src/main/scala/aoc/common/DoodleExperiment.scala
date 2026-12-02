@@ -9,7 +9,7 @@ import doodle.image.*
 import doodle.java2d.*
 import doodle.syntax.all.*
 
-object DoodleExperiment extends App:
+object DoodleExperiment:
   val blackSquare = Picture.rectangle(30, 30).fillColor(Color.black)
   val redSquare   = Picture.rectangle(30, 30).fillColor(Color.red)
 
@@ -30,6 +30,7 @@ object DoodleExperiment extends App:
       .above(fourByFour.beside(fourByFour))
 
   // Need the Cats Effect runtime to run everything
-  Util.drawPictureUnsafe(chessboard)
-  Util.drawPictureUnsafe(chessboard.beside(chessboard))
+  def main(args: Array[String]): Unit =
+    Util.drawPictureUnsafe(chessboard)
+    Util.drawPictureUnsafe(chessboard.beside(chessboard))
 end DoodleExperiment

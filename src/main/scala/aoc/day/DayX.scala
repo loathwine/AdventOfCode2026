@@ -20,6 +20,6 @@ object DayX extends Day:
   }
 
   val cases: List[DayCase[P1, P2]] = List(
-    Test("example", InputString("""""")),
+    Test("example", InputString.trimmed("""""")),
     Puzzle(puzzleInput)
   )

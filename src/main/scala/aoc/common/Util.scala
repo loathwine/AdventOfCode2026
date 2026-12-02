@@ -5,6 +5,7 @@ import doodle.java2d.*
 import doodle.syntax.all.*
 import scala.math.BigDecimal.RoundingMode
 import scala.math.Ordering.Implicits.infixOrderingOps
+import aoc.common.data.PositiveInt
 
 object Util:
 
@@ -14,7 +15,8 @@ object Util:
 
   extension [K, V](m: Map[K, V]) def mapValuesWith[A](f: V => A): Map[K, A] = m.view.mapValues(f).toMap
 
-  extension [A](xs: List[A]) def frequency: Map[A, Int] = xs.groupBy(identity).mapValuesWith(_.size)
+  extension [A](xs: List[A])
+    def frequency: Map[A, PositiveInt] = xs.groupBy(identity).mapValuesWith(x => PositiveInt.makeOrThrow(x.size))
 
   case class CycleParams[A](startElement: A, startIndex: Int, cycleLength: Int):
     def cycleIdx(i: BigInt): Int = ((i - startIndex) % cycleLength).toInt
