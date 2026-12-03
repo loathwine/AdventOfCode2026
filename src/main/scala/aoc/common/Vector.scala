@@ -21,15 +21,8 @@ object Vector:
     def *(i: Int)              = Dir(x * i, y * i)
     def cross(other: Dir): Int = x * other.y - y * other.x
 
-    def rotated90CCW: Dir =
-      val pc    = PolarCoordinate.make(Pos(x, y))
-      val newPc = pc.rotated(math.Pi / 2)
-      newPc.toCartesianRounded.toDir
-
-    def rotated90CW: Dir =
-      val pc    = PolarCoordinate.make(Pos(x, y))
-      val newPc = pc.rotated(-math.Pi / 2)
-      newPc.toCartesianRounded.toDir
+    def rotated90CCW: Dir = Dir(-y, x)
+    def rotated90CW: Dir  = Dir(y, -x)
 
     def sign: Dir = Dir(x.sign, y.sign)
   end Dir
