@@ -8,6 +8,7 @@ import aoc.common.Parser
 import aoc.common.Util.uninterleaved
 import aoc.day.DayCase.{Puzzle, Test}
 import neotype.common.PositiveInt
+import scala.collection.View
 
 object Day4 extends Day:
   type P1 = Int
@@ -28,21 +29,17 @@ object Day4 extends Day:
    */
 
   case class Solver(target: String):
-    def soundClass(contents: List[Char]): Option[Char] =
-      val diffChars = contents.filterNot(_ == '?').toSet
-      Option.when(diffChars.size <= 1)(diffChars.headOption.getOrElse('r'))
+    def soundClass(contents: View[Char]): Option[Char] =
+      val known = contents.filterNot(_ == '?')
+      known.headOption.fold(Some('r'))(h => Option.when(known.forall(_ == h))(h))
 
     def solveWithLen(n: PositiveInt): Option[String] =
-      val classes  = target.toList.uninterleaved(n)
-      val solution = classes.map(soundClass)
-      Option.when(solution.forall(_.isDefined))(solution.flatten.mkString)
+      val classes  = target.uninterleaved(n)
+      val solution = classes.map(soundClass).takeWhile(_.isDefined).flatten.mkString
+      Option.when(solution.length == n)(solution)
 
     def shortestSolution: String =
-      val shortest = LazyList
-        .range(1, target.length + 1)
-        .map(i => solveWithLen(PositiveInt.makeOrThrow(i)))
-        .collectFirst { case Some(res) => res }
-      shortest.get
+      (1 to target.length).view.flatMap(i => solveWithLen(PositiveInt.makeOrThrow(i))).head
   end Solver
 
   def part1(in: String): Task[P1] = ZIO.attempt {

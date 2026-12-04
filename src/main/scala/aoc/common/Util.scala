@@ -6,6 +6,7 @@ import doodle.syntax.all.*
 import scala.math.BigDecimal.RoundingMode
 import scala.math.Ordering.Implicits.infixOrderingOps
 import neotype.common.PositiveInt
+import scala.collection.View
 
 object Util:
 
@@ -16,10 +17,11 @@ object Util:
   extension [K, V](m: Map[K, V]) def mapValuesWith[A](f: V => A): Map[K, A] = m.view.mapValues(f).toMap
 
   extension [A](xs: List[A])
-    def frequency: Map[A, PositiveInt]               = xs.groupBy(identity).mapValuesWith(x => PositiveInt.makeOrThrow(x.size))
-    def uninterleaved(n: PositiveInt): List[List[A]] =
-      val v = xs.toVector
-      List.tabulate(n)(i => (i until v.length by n).map(v).toList)
+    def frequency: Map[A, PositiveInt] = xs.groupBy(identity).mapValuesWith(x => PositiveInt.makeOrThrow(x.size))
+
+  extension [A](xs: IndexedSeq[A])
+    def uninterleaved(n: PositiveInt): View[View[A]] =
+      (0 until n).view.map(i => (i until xs.length by n).view.map(xs))
 
   case class CycleParams[A](startElement: A, startIndex: Int, cycleLength: Int):
     def cycleIdx(i: BigInt): Int = ((i - startIndex) % cycleLength).toInt
