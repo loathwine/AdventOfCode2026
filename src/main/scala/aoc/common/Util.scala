@@ -18,7 +18,8 @@ object Util:
   extension [A](xs: List[A])
     def frequency: Map[A, PositiveInt]               = xs.groupBy(identity).mapValuesWith(x => PositiveInt.makeOrThrow(x.size))
     def uninterleaved(n: PositiveInt): List[List[A]] =
-      (0 until n).map(i => xs.drop(i).grouped(n).map(_.head).toList).toList
+      val v = xs.toVector
+      List.tabulate(n)(i => (i until v.length by n).map(v).toList)
 
   case class CycleParams[A](startElement: A, startIndex: Int, cycleLength: Int):
     def cycleIdx(i: BigInt): Int = ((i - startIndex) % cycleLength).toInt
