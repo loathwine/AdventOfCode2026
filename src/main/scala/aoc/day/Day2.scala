@@ -8,7 +8,7 @@ import aoc.common.Input.InputString
 import aoc.common.Parser
 import aoc.common.Util.frequency
 import aoc.common.Util.posMod
-import aoc.common.data.PositiveInt
+import neotype.common.PositiveInt
 
 object Day2 extends Day:
   type P1 = Int

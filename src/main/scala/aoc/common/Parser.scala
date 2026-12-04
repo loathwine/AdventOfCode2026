@@ -3,7 +3,7 @@ package aoc.common
 import zio.prelude.{NonEmptyList, NonEmptyMap}
 
 import aoc.common.Parser
-import aoc.common.data.PositiveInt
+import neotype.common.PositiveInt
 import scala.language.implicitConversions
 import scala.util.Try
 
