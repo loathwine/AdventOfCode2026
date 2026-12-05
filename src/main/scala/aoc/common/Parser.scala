@@ -73,7 +73,7 @@ object Parser:
   def fail: Parser[Nothing] = (_: String) => None
 
   def oneOf[A](p: Parser[A], rest: Parser[A]*): Parser[A] =
-    if rest.isEmpty then p else oneOf(p.orElse(rest.head), rest.tail*)
+    if rest.isEmpty then p else rest.prepended(p).reduce(_ orElse _)
 
   def fromOption[A](o: Option[A]): Parser[A] = o.fold(fail)(succeed)
 

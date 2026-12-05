@@ -36,25 +36,24 @@ object Day5 extends Day:
     case Oct           => BigInt(at.toString(8))
     case Bksp          => at / 10
 
-  val buttonParser: Parser[Button] = for
-    _ <- eatString("[")
-    b <- Parser.oneOf(
-           parseDigit.map(Append.apply) <* "]",
-           eatString("*") *> parseDigit.map(Mul.apply) <* "]",
-           eatString("/") *> parseDigit.map(Div.apply) <* "]",
-           for
-             x <- parseDigit
-             _ <- eatString("->")
-             y <- parseDigit <* "]"
-           yield Replace(x, y),
-           eatString("oct").as(Oct) <* "]",
-           eatString("bksp").as(Bksp) <* "]"
-         )
-  yield b
+  val buttonParser: Parser[Button] = eatString("[") *> Parser.oneOf(
+    parseDigit.map(Append.apply) <* "]",
+    Seq(
+      eatString("*") *> parseDigit.map(Mul.apply),
+      eatString("/") *> parseDigit.map(Div.apply),
+      for
+        x <- parseDigit
+        _ <- eatString("->")
+        y <- parseDigit
+      yield Replace(x, y),
+      eatString("oct").as(Oct),
+      eatString("bksp").as(Bksp)
+    ).map(_ <* "]")*
+  )
 
   def part1(in: String): Task[P1] = ZIO.attempt {
     val buttons = Parser.separatedBy(" ")(buttonParser).unsafeParse(in)
-    GraphUtil.bfs(BigInt(0), at => buttons.view.map(click(at, _))).take(4).flatten.sum
+    GraphUtil.bfs(BigInt(0), at => buttons.map(click(at, _))).take(4).flatten.sum
   }
 
   def part2(in: String): Task[P2] = ZIO.attempt {
@@ -64,7 +63,7 @@ object Day5 extends Day:
       val res = click(at, button)
       if res > 9999 then at else res
 
-    GraphUtil.bfs(BigInt(0), at => buttons.view.map(clickLimited(at, _))).flatten.sum
+    GraphUtil.bfs(BigInt(0), at => buttons.map(clickLimited(at, _))).flatten.sum
   }
 
   val cases: List[DayCase[P1, P2]] = List(

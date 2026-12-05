@@ -7,7 +7,7 @@ object GraphUtil:
 
   def bfs[Vertex](
     start: Vertex,
-    neighborFn: Vertex => View[Vertex]
+    neighborFn: Vertex => IterableOnce[Vertex]
   ): View[Set[Vertex]] =
     type State = (frontier: Set[Vertex], visited: Set[Vertex])
     def advance(frontier: Set[Vertex], visited: Set[Vertex]): State =
