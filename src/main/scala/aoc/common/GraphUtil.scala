@@ -1,8 +1,23 @@
 package aoc.common
 
+import scala.collection.View
 import scala.collection.mutable
 
 object GraphUtil:
+
+  def bfs[Vertex](
+    start: Vertex,
+    neighborFn: Vertex => View[Vertex]
+  ): View[Set[Vertex]] =
+    type State = (frontier: Set[Vertex], visited: Set[Vertex])
+    def advance(frontier: Set[Vertex], visited: Set[Vertex]): State =
+      val nextFrontier = frontier.flatMap(neighborFn).filterNot(visited)
+      (frontier = nextFrontier, visited = visited ++ nextFrontier)
+    LazyList
+      .iterate((frontier = Set(start), visited = Set(start)))(s => advance(s.frontier, s.visited))
+      .map(_.frontier)
+      .takeWhile(_.nonEmpty)
+      .view
 
   def shortestPath[Vertex, Edge, Cost: Numeric](
     from: Vertex,

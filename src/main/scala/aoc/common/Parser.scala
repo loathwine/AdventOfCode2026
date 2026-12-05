@@ -6,6 +6,8 @@ import aoc.common.Parser
 import neotype.common.PositiveInt
 import scala.language.implicitConversions
 import scala.util.Try
+import neotype.common.NonNegativeInt
+import aoc.common.data.Digit
 
 // Inspired by "Declarative vs Executable Encodings" https://www.youtube.com/watch?v=OD1Yr48-0Js&ab_channel=Ziverge
 // Using executable encoding
@@ -69,6 +71,9 @@ object Parser:
   def succeed[A](a: A): Parser[A] = (s: String) => Some(a -> s)
 
   def fail: Parser[Nothing] = (_: String) => None
+
+  def oneOf[A](p: Parser[A], rest: Parser[A]*): Parser[A] =
+    if rest.isEmpty then p else oneOf(p.orElse(rest.head), rest.tail*)
 
   def fromOption[A](o: Option[A]): Parser[A] = o.fold(fail)(succeed)
 
@@ -188,7 +193,9 @@ object Parser:
   def parseInt(base: Int): Parser[Int] =
     parseBigInt(base).flatMap(bi => if bi.isValidInt then Parser.succeed(bi.toInt) else Parser.fail)
 
-  val parseDigit: Parser[Int] = parseAnyChar.flatMap(c => if c.isDigit then Parser.succeed(c.asDigit) else Parser.fail)
+  val parseDigit: Parser[Digit] = parseAnyChar.flatMap(c =>
+    if c.isDigit then Parser.succeed(Digit.makeOrThrow(NonNegativeInt.makeOrThrow(c.asDigit))) else Parser.fail
+  )
 
   def parseLong(base: Int): Parser[Long] =
     parseBigInt(base).flatMap(bi => if bi.isValidLong then Parser.succeed(bi.toLong) else Parser.fail)
