@@ -24,7 +24,8 @@ object Vector:
     def rotated90CCW: Dir = Dir(-y, x)
     def rotated90CW: Dir  = Dir(y, -x)
 
-    def sign: Dir = Dir(x.sign, y.sign)
+    def sign: Dir  = Dir(x.sign, y.sign)
+    def asPos: Pos = Pos(x, y)
   end Dir
 
   case class PolarCoordinate(r: Double, theta: Double):
