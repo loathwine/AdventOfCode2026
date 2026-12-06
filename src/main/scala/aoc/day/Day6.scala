@@ -129,21 +129,13 @@ object Day6 extends Day:
           case 2 => _.toDir.rotated90CW.rotated90CW.asPos
           case 3 => _.toDir.rotated90CCW.asPos
 
-  case class CoordinateSystem(base: Map[Vertex, Pos], corners: Set[Vertex]):
+  case class CoordinateSystem(base: Map[Vertex, Pos]):
     def viewedFrom(transformations: List[CoordSysTransformation]): Vertex => Pos =
-      val transform: Pos => Pos = transformations.map(_.asFunction).fold[Pos => Pos](identity)(_ andThen _)
-      // origo is still Pos(0, 0).
-      // ... not beautiful but I'll just shift everything based on what is the bottom left
-      val bottomLeft            = corners.map(transform compose base).minBy(p => (p.x, p.y))
-      val shifted: Pos => Pos   = _ - bottomLeft
-      base.apply andThen transform andThen shifted
+      base.apply andThen transformations.map(_.asFunction).fold[Pos => Pos](identity)(_ andThen _)
 
   def part2(in: String): Task[P2] = ZIO.attempt {
     val problem = ImplicitParser.unsafeParse[Problem](in)
     val graph   = problem.graph
-
-    val numVertices = graph.adj.size
-    val diagWidth   = math.sqrt(numVertices).round.toInt
 
     val corners      = graph.adj.filter(_._2.size == 2).keySet
     val origo        = corners.head
@@ -180,10 +172,10 @@ object Day6 extends Day:
           }.toMap ++ known
         }
 
-    val baseCoordSystem = CoordinateSystem(baseCoords, corners)
+    val baseCoordSystem = CoordinateSystem(baseCoords)
     // Try all permutations until we find one where all fixed coordinates make sense (with an offset factor)
     import CoordSysTransformation.*
-    val combinations    = for
+    val combinations    = for // there are 16 combinations. It could be 8.
       flipX  <- Seq(None, Some(Flipped(true)))
       flipY  <- Seq(None, Some(Flipped(false)))
       rotate <- Seq(None, Some(Rotated(1)), Some(Rotated(2)), Some(Rotated(3)))
