@@ -62,6 +62,13 @@ object Vector:
       Dir.West
     )
 
+    val all4DiagDirs: List[Dir] = List(
+      Dir.NorthEast,
+      Dir.SouthEast,
+      Dir.SouthWest,
+      Dir.NorthWest
+    )
+
     val all8Dirs: List[Dir] = List(
       Dir.North,
       Dir.NorthEast,
