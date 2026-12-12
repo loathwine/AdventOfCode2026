@@ -5,7 +5,7 @@ import zio.*
 import aoc.common.{ImplicitParser, Parser}
 import aoc.common.ImplicitParser.{*, given}
 import aoc.common.Input.InputString
-import aoc.day.Day11.Cond.GreaterThan
+import aoc.day.Day11.Cond.{GreaterThan, LessThan}
 import aoc.day.DayCase.{Puzzle, Test}
 import neotype.common.PositiveLong
 
@@ -68,7 +68,8 @@ object Day11 extends Day:
           // 1. prevAcc > n
           // 2. prevAcc <= n
           case Update(accSign, c, Some(GreaterThan(n))) =>
-
+            ???
+          case _                                        => ???
       )
   end Program
 
@@ -99,14 +100,15 @@ object Day11 extends Day:
         head match
           // prevAcc * accSign + c = t =>
           // prevAcc               = (t - c)/accSign
-          case Update(accSign, c, None) => solutions(tail, (target - c) / accSign)
-          case Update(accSign, c, Some(GreaterThan(n))) =
-          // prevAcc * accSign + c if prevAcc > n
-          // we branch, either prevAcc > n or not
-          // 1. prevAcc > n
-          // 2. prevAcc <= n, then we just skip the operation as it is noop
-          val prevAcc = (target - c) / accSign
-
+          case Update(accSign, c, None)                 => solutions(tail, (target - c) / accSign)
+          case Update(accSign, c, Some(GreaterThan(n))) =>
+            // prevAcc * accSign + c if prevAcc > n
+            // we branch, either prevAcc > n or not
+            // 1. prevAcc > n
+            // 2. prevAcc <= n, then we just skip the operation as it is noop
+            val prevAcc = (target - c) / accSign
+            ???
+          case Update(accSign, c, Some(LessThan(n)))    => ???
 
   // What output do we get if input is 2026?
   // I actually just solved it by copying the code and running it :P
