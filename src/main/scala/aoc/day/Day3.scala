@@ -65,7 +65,7 @@ object Day3 extends Day:
 
     squares.size
 
-  val parser = Util.mapParser(Parser.parseChar('#'), Some(Parser.parseChar('.'))).map(_.keySet)
+  val parser = Util.grid(Parser.parseChar('#'), ignore = ".").map(_.keySet)
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

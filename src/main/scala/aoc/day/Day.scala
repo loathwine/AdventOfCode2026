@@ -40,21 +40,21 @@ trait Day extends ZIOAppDefault:
   /** Parses each case once, then runs both parts on the result. */
   def logic: ZIO[Scope, Throwable, Unit] =
     ZIO.foreachDiscard(cases) { dayCase =>
+      val title = s"${dayCase.style}----- ${dayCase.name} -----${Console.RESET}"
       for
-        _             <- printLine(s"${dayCase.style}----- ${dayCase.name} -----${Console.RESET}")
         in            <- dayCase.input.getInput.map(normalizeNewLine)
         (dur, parsed) <- ZIO.attempt(parser.parse(in)).timed
-        parse          = DayCaseSummary("Parse", if parsed.isRight then "" else "Error", s"${dur.toMillis} ms", None)
-        parts         <- parsed match
+        _             <- parsed match
                            case Left(error)    =>
-                             printLine(error.render).as(Nil)
+                             printLine(s"$title\n${error.render(showStart = false)}")
                            case Right(problem) =>
                              for
-                               s1 <- dayString("Part1", ZIO.attempt(part1(problem)), dayCase.expectedOutputPart1)
-                               s2 <- dayString("Part2", ZIO.attempt(part2(problem)), dayCase.expectedOutputPart2)
-                             yield List(s1, s2)
-        header         = List("Part", "Answer", "Duration", "Verdict")
-        _             <- printLine(Tabulator.formatTable(header :: (parse :: parts).map(_.toList)))
+                               _     <- printLine(s"$title Parsed in ${dur.toMillis} ms")
+                               s1    <- dayString("Part1", ZIO.attempt(part1(problem)), dayCase.expectedOutputPart1)
+                               s2    <- dayString("Part2", ZIO.attempt(part2(problem)), dayCase.expectedOutputPart2)
+                               header = List("Part", "Answer", "Duration", "Verdict")
+                               _     <- printLine(Tabulator.formatTable(List(header, s1.toList, s2.toList)))
+                             yield ()
       yield ()
     }
 

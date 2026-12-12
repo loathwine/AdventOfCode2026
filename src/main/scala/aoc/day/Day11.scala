@@ -93,7 +93,7 @@ object Day11 extends Day:
    */
 
   object Program:
-    val parse = Parser.separatedBy("\n")(Update.parseUpdate).map(Program.apply)
+    val parse = Update.parseUpdate.lines.map(Program.apply)
 
     def solutions(updates: List[Update], target: Long): Long = updates match
       case Nil          => 1

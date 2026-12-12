@@ -1,10 +1,8 @@
 package aoc.common.parser
 
-import zio.prelude.{NonEmptyList, NonEmptyMap}
-
 import aoc.common.data.Digit
 import aoc.common.parser.Res.{Fail, Ok}
-import neotype.common.{NonNegativeInt, PositiveInt}
+import neotype.common.NonNegativeInt
 import scala.annotation.tailrec
 import scala.deriving.Mirror
 import scala.language.implicitConversions
@@ -44,7 +42,8 @@ trait Parser[+A]:
   /** Like map, but `f` can reject the value with a message that ends up in the parse error. */
   def emap[B](f: A => Either[String, B])(using trace: Trace): Parser[B] = (env, pos) =>
     self.run(env, pos) match
-      case Ok(a, next, hints) => f(a).fold(env.fail(pos, _, trace).withHints(hints), Ok(_, next, hints))
+      // A rejected value is the whole story: what else could have matched here (the hints) is beside the point.
+      case Ok(a, next, hints) => f(a).fold(env.fail(pos, _, trace), Ok(_, next, hints))
       case fail: Fail         => fail
 
   def withFilter(f: A => Boolean)(using Trace): Parser[A] =
@@ -171,38 +170,13 @@ object Parser:
             case Fail(failure)                   => stop(hints ++ failure)
       loop(Nil, 0, start, Failure.none)
 
-  def multipleWithStringSep[A](min: Int, max: Option[Int], separator: Option[String])(
-    p: Parser[A]
-  )(using Trace): Parser[List[A]] =
-    multiple(min, max, separator.map(eatString))(p)
-
-  def listOf[A](using Trace): Parser[A] => Parser[List[A]] = multipleWithStringSep(0, None, None)
-
-  def atLeast[A](n: Int)(using Trace): Parser[A] => Parser[List[A]] = multipleWithStringSep(n, None, None)
-
-  def atMost[A](n: Int)(using Trace): Parser[A] => Parser[List[A]] = multipleWithStringSep(0, Some(n), None)
-
-  def exactly[A](n: Int)(using Trace): Parser[A] => Parser[List[A]] = multipleWithStringSep(n, Some(n), None)
-
-  def separatedBy[A](separator: String)(using Trace): Parser[A] => Parser[List[A]] =
-    multipleWithStringSep(0, None, Some(separator))
-
-  def nonEmptyListOf[A](separator: String)(using Trace): Parser[A] => Parser[NonEmptyList[A]] =
-    val parseList  = multipleWithStringSep[A](1, None, Some(separator))
-    val toNonEmpty = (p: Parser[List[A]]) => p.map(list => NonEmptyList.fromIterableOption(list).get)
-    parseList andThen toNonEmpty
-
   def filter[A](p: Parser[A])(using Trace): Parser[List[A]] =
-    listOf(p.orElseEither(parseAnyChar)).map(_.collect { case Left(a) => a })
+    p.orElseEither(parseAnyChar).many.map(_.collect { case Left(a) => a })
 
   // ---- looking at the input without consuming it ----
 
   /** The current offset: in the input, or in the line when used inside `feedInto`. */
   def offset: Parser[Int] = (_, pos) => Ok(pos, pos)
-
-  def peekRemainingLen: Parser[Int] = (env, pos) => Ok(env.text.length - pos, pos)
-
-  def peek: Parser[String] = (env, pos) => Ok(env.text.substring(pos), pos)
 
   def end(using Trace): Parser[Unit] = leaf("end of input")((in, pos) => Option.when(pos >= in.length)(() -> pos))
 
@@ -245,10 +219,9 @@ object Parser:
     Option.when(pos < in.length)(in(pos) -> (pos + 1))
   }
 
-  def charMap[A](mapping: NonEmptyMap[Char, A])(using Trace): Parser[A] =
-    mapping.map { case (c, a) => Parser.parseChar(c).as(a) }.reduce(_ orElse _)
-
-  def charMap[A](elem: (Char, A), others: (Char, A)*)(using Trace): Parser[A] = charMap(NonEmptyMap(elem, others))
+  /** `charMap('<' -> Left, '>' -> Right)` */
+  def charMap[A](elem: (Char, A), others: (Char, A)*)(using Trace): Parser[A] =
+    oneOf(parseChar(elem._1).as(elem._2), others.map((c, a) => parseChar(c).as(a))*)
 
   def parseAnyString(using Trace): Parser[String] =
     leaf("rest of input")((in, pos) => Some(in.substring(pos) -> in.length))
@@ -286,12 +259,6 @@ object Parser:
 
   def parseLong(base: Int)(using Trace): Parser[Long] =
     parseBigInt(base).emap(bi => Either.cond(bi.isValidLong, bi.toLong, s"number that fits in a Long (got $bi)"))
-
-  def parsePositiveIntTyped(base: Int)(using Trace): Parser[PositiveInt] =
-    parsePositiveInt(base).emap(bi =>
-      if bi.isValidInt then PositiveInt.make(bi.toInt).left.map(_ => s"positive number (got $bi)")
-      else Left(s"number that fits in an Int (got $bi)")
-    )
 
   def parseIntOfLen(len: Int, base: Int)(using Trace): Parser[Int] = parseStringOfLen(len).feedInto(parseInt(base))
 

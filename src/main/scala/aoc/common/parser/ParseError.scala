@@ -8,9 +8,10 @@ final class ParseError(val input: String, val failure: Failure, val startedAt: T
     with NoStackTrace:
   import ParseError.*
 
-  override def getMessage: String = render
+  override def getMessage: String = render()
 
-  def render: String =
+  /** `showStart = false` leaves out the "parse started at" line, for callers that always parse from one place. */
+  def render(showStart: Boolean = true): String =
     val pos         = math.max(failure.pos, 0)
     val (line, col) = lineCol(input, pos)
     val found       = if pos >= input.length then "end of input" else show(input(pos).toString)
@@ -18,9 +19,8 @@ final class ParseError(val input: String, val failure: Failure, val startedAt: T
     List(
       s"Parse error at input line $line, column $col: expected $expected but found $found\n",
       inputExcerpt(input, line, col, s"expected $expected"),
-      sourceExcerpts(failure.expected),
-      s"parse started at ${startedAt.location}\n"
-    ).mkString("\n")
+      sourceExcerpts(failure.expected)
+    ).concat(Option.when(showStart)(s"parse started at ${startedAt.location}\n")).mkString("\n")
 
 object ParseError:
   private val maxWidth        = 110

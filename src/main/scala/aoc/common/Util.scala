@@ -140,6 +140,10 @@ object Util:
     }
   end mapParser
 
+  /** Short form of [[mapParser]]: `grid(tile, ignore = "#")` skips every character listed in `ignore`. */
+  def grid[A](tile: Parser[A], ignore: String = "")(using Trace): Parser[Map[Vector.Pos, A]] =
+    mapParser(tile, ignore.map(Parser.parseChar(_)).reduceOption(_ orElse _))
+
   def visualizeMap[A](
     m: Map[Vector.Pos, A],
     showA: A => String = (a: A) => a.toString,

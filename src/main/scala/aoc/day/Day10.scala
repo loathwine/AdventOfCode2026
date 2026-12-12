@@ -2,11 +2,12 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.{GraphUtil, Util}
+import aoc.common.GraphUtil
 import aoc.common.Input.InputString
+import aoc.common.Util.grid
 import aoc.common.Vector.{Dir, Pos}
-import aoc.common.parser.{ImplicitParser, Parser}
-import aoc.common.parser.ImplicitParser.{*, given}
+import aoc.common.parser.Parser
+import aoc.common.parser.ParserDsl.*
 import aoc.day.DayCase.{Puzzle, Test}
 
 object Day10 extends Day:
@@ -18,13 +19,6 @@ object Day10 extends Day:
     case Robot
     case Shelter
     case Path
-
-  object Tile:
-    given Parser[Tile] = Parser.charMap(
-      '@' -> Robot,
-      'S' -> Shelter,
-      '.' -> Path
-    )
   import Tile.*
 
   case class Region(robots: Set[Pos], shelters: Set[Pos], paths: Set[Pos]):
@@ -40,22 +34,7 @@ object Day10 extends Day:
         )
         .sum
 
-  object Region:
-
-    given Parser[Region] = Util
-      .mapParser(ImplicitParser[Tile], Some(Parser.parseChar('#')))
-      .map(m =>
-        Region(
-          robots = m.filter(_._2 == Robot).keySet,
-          shelters = m.filter(_._2 == Shelter).keySet,
-          paths = m.keySet
-        )
-      )
-
   case class Problem(regions: List[Region])
-
-  object Problem:
-    given Parser[Problem] = Parser.separatedBy("\n\n")(ImplicitParser[Region]).map(Problem.apply)
 
   def part1(problem: P): P1 =
     problem.regions.map(_.fewestInstr).map(_.toLong).product
@@ -63,7 +42,16 @@ object Day10 extends Day:
   def part2(problem: P): P2 =
     ???
 
-  val parser = ImplicitParser[Problem]
+  val parser = grid(chars('@' -> Robot, 'S' -> Shelter, '.' -> Path), ignore = "#")
+    .map(m =>
+      Region(
+        robots = m.filter(_._2 == Robot).keySet,
+        shelters = m.filter(_._2 == Shelter).keySet,
+        paths = m.keySet
+      )
+    )
+    .blocks
+    .as
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

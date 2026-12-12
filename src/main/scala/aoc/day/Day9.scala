@@ -94,7 +94,7 @@ object Day9 extends Day:
     println(deduced.count(_._2 == '.'))
     ???
 
-  val parser = Util.mapParser(Parser.parseAnyChar, ignore = Some(Parser.parseChar('#')))
+  val parser = Util.grid(Parser.parseAnyChar, ignore = "#")
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(
