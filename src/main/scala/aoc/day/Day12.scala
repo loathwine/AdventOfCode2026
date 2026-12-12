@@ -6,8 +6,6 @@ import aoc.common.Vector
 import aoc.common.Vector.{Dir, Pos}
 import aoc.common.parser.Parser
 import aoc.common.parser.ParserDsl.*
-import aoc.day.Day12.Connection
-import aoc.day.Day12.Connection.WestEast
 import aoc.day.DayCase.{Puzzle, Test}
 
 /*
@@ -32,136 +30,83 @@ object Day12 extends Day:
 
   enum Side:
     case West, North, East, South
-    def asDir: Dir = this match
+    def asDir: Dir    = this match
       case West  => Dir.West
       case North => Dir.North
       case East  => Dir.East
       case South => Dir.South
-    def reverse    = this match
+    def reverse: Side = this match
       case West  => East
       case North => South
       case East  => West
       case South => North
-  enum Connection:
-    case WestNorth, WestEast, WestSouth, NorthSouth, EastNorth, EastSouth
-    def sides: (Side, Side) = this match
-      case WestNorth  => (Side.West, Side.North)
-      case WestEast   => (Side.West, Side.East)
-      case WestSouth  => (Side.West, Side.South)
-      case NorthSouth => (Side.North, Side.South)
-      case EastNorth  => (Side.East, Side.North)
-      case EastSouth  => (Side.East, Side.South)
-    def sidesSet: Set[Side] = Set(sides._1, sides._2)
-
-    override def toString: String = this match
-      case WestNorth  => "W/N"
-      case WestEast   => "-"
-      case WestSouth  => "W\\S"
-      case NorthSouth => "|"
-      case EastNorth  => "N\\E"
-      case EastSouth  => "S/E"
-
-  object Connection:
-    def of(a: Side, b: Side): Option[Connection] = values.find(_.sidesSet == Set(a, b))
 
   case class Room(recursive: Map[Pos, RoomId], mundane: Set[Pos]):
-    private lazy val recSideLen             = recursive.keySet.map(_.x).size
-    lazy val recEdgePos                     = Map(
-      Side.West  -> Pos(0, recSideLen / 2),
-      Side.North -> Pos(recSideLen / 2, recSideLen - 1),
-      Side.East  -> Pos(recSideLen - 1, recSideLen / 2),
-      Side.South -> Pos(recSideLen / 2, 0),
+    private lazy val sideLen         = recursive.keySet.map(_.x).size
+    lazy val edgePos: Map[Side, Pos] = Map(
+      Side.West  -> Pos(0, sideLen / 2),
+      Side.North -> Pos(sideLen / 2, sideLen - 1),
+      Side.East  -> Pos(sideLen - 1, sideLen / 2),
+      Side.South -> Pos(sideLen / 2, 0),
     )
-    // The door in the middle of each side. North is up, which is max y.
-    lazy val mundaneEdgePos: Map[Side, Pos] =
-      val box  = Vector.findBoundingBoxIncl(mundane)
-      val mid  = Pos((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2)
-      Map(
-        Side.West  -> Pos(box.min.x, mid.y),
-        Side.North -> Pos(mid.x, box.max.y),
-        Side.East  -> Pos(box.max.x, mid.y),
-        Side.South -> Pos(mid.x, box.min.y)
-      )
-
-    lazy val shortestMundanePaths: Map[Connection, Int] =
-      for
-        (from, start) <- mundaneEdgePos
-        (costTo, _)    = GraphUtil.shortestPathToAll[Pos, Pos, Int](
-                           start,
-                           p => Dir.all4Dirs.map(p + _).filter(mundane.contains),
-                           identity,
-                           _ => 1
-                         )
-        (to, end)     <- mundaneEdgePos
-        if from.ordinal < to.ordinal // distances are symmetric, so each pair once
-        cost <- costTo.get(end)
-        conn  = Connection.of(from, to).getOrElse(throw new IllegalStateException("Unexpected connection"))
-      yield conn -> cost
-
-    def show: String = Util.visualizeMap(mundane.map(_ -> ".").toMap, emptySpace = "#")
   end Room
 
   case class Node(p: Pos, side: Side)
   case class Edge(from: Node, to: Node, cost: BigInt)
   case class Problem(rooms: Map[RoomId, Room]):
-    var memo: Map[(Int, RoomId, Connection), Option[BigInt]] = Map.empty
+    var memo: Map[(Int, RoomId, Side), Map[Side, BigInt]] = Map.empty
 
-    def solve(expansions: Int, roomId: RoomId, connection: Connection): Option[BigInt] =
-      val key = (expansions, roomId, connection)
+    def solve(expansions: Int, roomId: RoomId, from: Side, to: Side): Option[BigInt] =
+      costsFrom(expansions, roomId, from).get(to)
+
+    // Cost from the `from` door of a room to every other door it can reach.
+    //
+    // A room is a board of tiles, and we are always standing at a door (a side opening) of one tile.
+    // Leftover expansions: the board is recursive grid and each tile is a room one level down.
+    // No expansions: the board is the mundane grid. Crossing inside a tile costs 0 so we only pay the cost of going to another tile.
+    def costsFrom(expansions: Int, roomId: RoomId, from: Side): Map[Side, BigInt] =
+      val key = (expansions, roomId, from)
       if memo.contains(key) then memo(key)
       else
         val room = rooms(roomId)
-        val res  =
-          if expansions == 0 then room.shortestMundanePaths.get(connection).map(BigInt(_))
-          else
-            // Need to expand each room, but I should still enter and exit in same places
-            val List(sideA, sideB) = connection.sides.toList.sortBy(_.ordinal)
-            val start              = Node(room.recEdgePos(sideA), sideA)
-            val end                = Node(room.recEdgePos(sideB), sideB)
-            GraphUtil
-              .shortestPath[Node, Edge, BigInt](
-                start,
-                _ == end,
-                { case node @ Node(p, sideOrigin) =>
-                  val tile = room.recursive(p) // The tile we are on, e.g t
-                  // We're always standing near a door (a side opening)
-                  // We either 1. step through the door into another tile on the recursive board (costing 1).
-                  // Or we 2. move inside the tile only, e.g. from north door to east door.
 
-                  Side.values.flatMap { sideDest =>
-                    if sideDest == sideOrigin then
-                      val p2 = p + sideDest.asDir // Neighbor
-                      Option.when(room.recursive.contains(p2))(Edge(node, Node(p2, sideOrigin.reverse), 1))
-                    else
-                      val costToReachSideDest = solve(expansions - 1, tile, Connection.of(sideOrigin, sideDest).get)
-                      costToReachSideDest.map(cost => Edge(node, Node(p, sideDest), cost))
-                  }
-                },
-                _.to,
-                _.cost
-              )
-              .map(_._2)
+        def isOnBoard(p: Pos): Boolean =
+          if expansions == 0 then room.mundane.contains(p) else room.recursive.contains(p)
+
+        // Moving inside the tile at p from one of its doors to the others.
+        def crossTile(p: Pos, side: Side): Map[Side, BigInt] =
+          if expansions == 0 then Side.values.filterNot(_ == side).map(_ -> BigInt(0)).toMap
+          else costsFrom(expansions - 1, room.recursive(p), side)
+
+        val start       = Node(room.edgePos(from), from)
+        val (costTo, _) =
+          // It is more effective with one shortestPathToAll than many shortest path searches between doors.
+          GraphUtil.shortestPathToAll[Node, Edge, BigInt](
+            start,
+            { case node @ Node(p, side) =>
+              // 1. Step through the door into the neighbouring tile (costing 1).
+              val p2    = p + side.asDir
+              val step  = Option.when(isOnBoard(p2))(Edge(node, Node(p2, side.reverse), 1))
+              // 2. Or move inside the tile to another of its doors, e.g. from north door to east door.
+              val cross = crossTile(p, side).map((dest, cost) => Edge(node, Node(p, dest), cost))
+              step.toList ++ cross
+            },
+            _.to,
+            _.cost
+          )
+        val res         = Side.values
+          .filterNot(_ == from)
+          .flatMap(to => costTo.get(Node(room.edgePos(to), to)).map(to -> _))
+          .toMap
 
         memo = memo.updated(key, res)
         res
       end if
-    end solve
-
-    // For visualization and investigating input data.
-    def expanded1: Problem =
-      // Side length of the rooms being placed. All rooms are the same size and have a door on every side.
-      val size = Vector.findBoundingBoxIncl(rooms.head._2.mundane).max.x + 1
-      Problem(rooms.map { (id, room) =>
-        val mundane = for
-          (cell, subId) <- room.recursive.toSet
-          p             <- rooms(subId).mundane
-        yield Pos(cell.x * size + p.x, cell.y * size + p.y)
-        id -> Room(room.recursive, mundane)
-      })
+    end costsFrom
   end Problem
 
   def part1(problem: P): P1 =
-    problem.solve(9, 'T', WestEast).get
+    problem.solve(9, 'T', Side.West, Side.East).get
 
   def part2(problem: P): P2 =
     ??? // There is no part 2
