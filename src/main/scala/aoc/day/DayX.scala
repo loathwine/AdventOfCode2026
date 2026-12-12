@@ -12,13 +12,13 @@ object DayX extends Day:
 
   case class Problem(x: Int)
 
-  def part1(problem: P): P1 =
+  def part1(problem: Problem): P1 =
     ???
 
-  def part2(problem: P): P2 =
+  def part2(problem: Problem): P2 =
     ???
 
-  val parser = p"$int".as[Problem]
+  val parser: Parser[Problem] = p"$int".as
 
   val cases: List[DayCase[P1, P2]] = List(
     Test("example", InputString.trimmed("""""")),
