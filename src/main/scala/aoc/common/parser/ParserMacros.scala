@@ -1,4 +1,4 @@
-package aoc.common
+package aoc.common.parser
 
 import scala.quoted.*
 
@@ -22,7 +22,7 @@ object ParserMacros:
     make(pos.sourceFile.path, content, pos.startLine, startCol, pos.endLine, pos.endColumn)
 
   /** Scans backwards from the end of an expression like `Parser.foo(1)[A]("x")` to its start (same line only). */
-  private[common] def expressionStart(text: String, end: Int): Int =
+  private[parser] def expressionStart(text: String, end: Int): Int =
     def isIdent(c: Char)  = c.isLetterOrDigit || c == '_'
     def loop(i: Int): Int =
       if i <= 0 || i > text.length then math.max(i, 0)
@@ -85,7 +85,7 @@ object ParserMacros:
     val continuations = raws.flatMap(_.split("\n", -1).toList.drop(1))
     val stripMargin   = continuations.nonEmpty && continuations.forall(margin.findPrefixOf(_).isDefined)
 
-    def literals(part: Expr[String], raw: String): List[Expr[Parser.Segment]] =
+    def literals(part: Expr[String], raw: String): List[Expr[Interpolation.Segment]] =
       val pos    = part.asTerm.pos
       val pieces = raw.split("\n", -1).toList
       pieces.zipWithIndex.flatMap { (piece, i) =>
@@ -99,13 +99,13 @@ object ParserMacros:
         Option.when(text.nonEmpty) {
           val trace =
             make(pos.sourceFile.path, pos.sourceFile.content, line, col, line, col + rawText.stripSuffix("\n").length)
-          '{ Parser.Segment.Lit(${ Expr(text) }, ${ Expr(rawText) }, $trace) }
+          '{ Interpolation.Segment.Lit(${ Expr(text) }, ${ Expr(rawText) }, $trace) }
         }
       }
 
     val parserClass = TypeRepr.of[Parser[Any]].typeSymbol
 
-    val holeInfo: List[(Expr[Parser.Segment], Option[TypeRepr])] = holes.map { hole =>
+    val holeInfo: List[(Expr[Interpolation.Segment], Option[TypeRepr])] = holes.map { hole =>
       val term  = hole.asTerm
       val tpe   = term.tpe.widen
       if !(tpe <:< TypeRepr.of[Parser[Any]]) then
@@ -115,7 +115,10 @@ object ParserMacros:
       val pos   = term.pos
       val trace =
         make(pos.sourceFile.path, pos.sourceFile.content, pos.startLine, pos.startColumn, pos.endLine, pos.endColumn)
-      ('{ Parser.Segment.Hole(${ hole.asExprOf[Parser[Any]] }, ${ Expr(keep) }, $trace) }, Option.when(keep)(elem))
+      (
+        '{ Interpolation.Segment.Hole(${ hole.asExprOf[Parser[Any]] }, ${ Expr(keep) }, $trace) },
+        Option.when(keep)(elem)
+      )
     }
 
     // part0 hole0 part1 hole1 ... partN
@@ -131,6 +134,6 @@ object ParserMacros:
       case many                    => report.errorAndAbort(s"too many holes in p\"...\" (${many.size}, max is 22)")
 
     result.asType match
-      case '[t] => '{ Parser.interpolated(${ Expr.ofList(segments) }).asInstanceOf[Parser[t]] }
+      case '[t] => '{ Interpolation.parser(${ Expr.ofList(segments) }).asInstanceOf[Parser[t]] }
   end interpolate
 end ParserMacros

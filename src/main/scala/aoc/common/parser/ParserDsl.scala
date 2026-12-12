@@ -1,11 +1,11 @@
-package aoc.common
+package aoc.common.parser
 
 import aoc.common.data.Digit
 import neotype.common.NonNegativeInt
-import aoc.common.ImplicitParser
-import aoc.common.ImplicitParser.given
+import aoc.common.parser.ImplicitParser
+import aoc.common.parser.ImplicitParser.given
 
-/** `import aoc.common.ParserDsl.*` for the p"..." interpolator and short names for the common primitives.
+/** `import aoc.common.parser.ParserDsl.*` for the p"..." interpolator and short names for the common primitives.
   *
   * {{{
   * p"$int:$int,$int"                    // Parser[(Int, Int, Int)]
@@ -33,6 +33,7 @@ object ParserDsl:
   def line(using Trace): Parser[String]                  = Parser.parseLine
   def spaces(using Trace): Parser[Unit]                  = Parser.eatSpaces
   def lit(s: String)(using Trace): Parser[Unit]          = Parser.eatString(s)
+  def rest(using Trace): Parser[String]                  = Parser.parseAnyString
   def derive[A](using t: Trace, p: Parser[A]): Parser[A] = p
 
   /** Int with an optional leading + or -. */

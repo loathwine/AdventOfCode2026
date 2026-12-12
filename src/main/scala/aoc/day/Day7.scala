@@ -2,12 +2,13 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.{GraphUtil, ImplicitParser, Parser, Util}
-import aoc.common.ImplicitParser.{*, given}
+import aoc.common.{GraphUtil, Util}
 import aoc.common.Input.InputString
-import aoc.common.ParserDsl.*
 import aoc.common.Util.getFirstRepeated
 import aoc.common.Vector.{Dir, Pos}
+import aoc.common.parser.{ImplicitParser, Parser}
+import aoc.common.parser.ImplicitParser.{*, given}
+import aoc.common.parser.ParserDsl.*
 import aoc.day.Day7.FindAt.{Between, Exactly, Relative}
 import aoc.day.DayCase.{Puzzle, Test}
 import doodle.core.Color
@@ -19,6 +20,7 @@ import scala.collection.View
 object Day7 extends Day:
   type P1 = Pos
   type P2 = Pos
+  type P  = Problem
 
   type Label = String
   enum FindAt:
@@ -62,28 +64,22 @@ object Day7 extends Day:
         pos
   end Problem
 
-  object Problem:
-    val pos                           = p"$int,$int".as[Pos]
-    val dir                           = p"$signed,$signed".as[Dir]
-    val findAt: Parser[FindAt]        =
-      p"at $pos".as[Exactly] | p"$dir from $word".map((dir, other) => Relative(other, dir)) |
-        p"between $word and $word".as[Between]
-    val parseProblem: Parser[Problem] = p"$word is $findAt".lines.map(_.toMap).as[Problem]
-  end Problem
-
-  def part1(in: String): Task[P1] = ZIO.attempt {
-    val problem = Problem.parseProblem.unsafeParse(in)
+  def part1(problem: P): P1 =
     problem.positionOf("SHOVEL").get
-  }
 
-  def part2(in: String): Task[P2] = ZIO.attempt {
-    val problem = Problem.parseProblem.unsafeParse(in)
-    val m       = problem.m.keySet.map(l => problem.positionOf(l) -> l).toMap.collect { case (Some(p), l) =>
+  def part2(problem: P): P2 =
+    val m = problem.m.keySet.map(l => problem.positionOf(l) -> l).toMap.collect { case (Some(p), l) =>
       p -> l
     }
 
     ???
-  }
+
+  val pos                    = p"$int,$int".as[Pos]
+  val dir                    = p"$signed,$signed".as[Dir]
+  val findAt: Parser[FindAt] =
+    p"at $pos".as[Exactly] | p"$dir from $word".map((dir, other) => Relative(other, dir)) |
+      p"between $word and $word".as[Between]
+  val parser                 = p"$word is $findAt".lines.map(_.toMap).as[Problem]
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

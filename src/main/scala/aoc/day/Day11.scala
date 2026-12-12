@@ -2,9 +2,9 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.{ImplicitParser, Parser}
-import aoc.common.ImplicitParser.{*, given}
 import aoc.common.Input.InputString
+import aoc.common.parser.{ImplicitParser, Parser}
+import aoc.common.parser.ImplicitParser.{*, given}
 import aoc.day.Day11.Cond.{GreaterThan, LessThan}
 import aoc.day.DayCase.{Puzzle, Test}
 import neotype.common.PositiveLong
@@ -12,6 +12,7 @@ import neotype.common.PositiveLong
 object Day11 extends Day:
   type P1 = Long
   type P2 = Long
+  type P  = Program
 
   enum Cond:
     case GreaterThan(n: Long)
@@ -112,16 +113,12 @@ object Day11 extends Day:
 
   // What output do we get if input is 2026?
   // I actually just solved it by copying the code and running it :P
-  def part1(in: String): Task[P1] = ZIO.attempt {
-    val program = Program.parse.unsafeParse(in)
+  def part1(program: P): P1 =
     program.run(2026)
-  }
 
   // Which inputs result in 2026?
-  def part2(in: String): Task[P2] = ZIO.attempt {
-    val program = Program.parse.unsafeParse(in)
+  def part2(program: P): P2 =
     program.run(415)
-  }
 
   /*
     acc = acc + 48 if acc < 460
@@ -137,6 +134,8 @@ object Day11 extends Day:
     4769 - 2385 = acc (if acc < 2385) // 2384 if acc < 2385, or 2385
     2026 + 359 = acc // 2385
    */
+
+  val parser = Program.parse
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

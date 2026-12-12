@@ -2,15 +2,17 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.{GraphUtil, ImplicitParser, Parser, Util}
-import aoc.common.ImplicitParser.{*, given}
+import aoc.common.{GraphUtil, Util}
 import aoc.common.Input.InputString
 import aoc.common.Vector.{Dir, Pos}
+import aoc.common.parser.{ImplicitParser, Parser}
+import aoc.common.parser.ImplicitParser.{*, given}
 import aoc.day.DayCase.{Puzzle, Test}
 
 object Day10 extends Day:
   type P1 = Long
   type P2 = Int
+  type P  = Problem
 
   enum Tile:
     case Robot
@@ -55,14 +57,13 @@ object Day10 extends Day:
   object Problem:
     given Parser[Problem] = Parser.separatedBy("\n\n")(ImplicitParser[Region]).map(Problem.apply)
 
-  def part1(in: String): Task[P1] = ZIO.attempt {
-    val problem = ImplicitParser[Problem].unsafeParse(in)
+  def part1(problem: P): P1 =
     problem.regions.map(_.fewestInstr).map(_.toLong).product
-  }
 
-  def part2(in: String): Task[P2] = ZIO.attempt {
+  def part2(problem: P): P2 =
     ???
-  }
+
+  val parser = ImplicitParser[Problem]
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

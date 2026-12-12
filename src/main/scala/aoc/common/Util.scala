@@ -1,6 +1,7 @@
 package aoc.common
 
 import aoc.common.Vector.Pos
+import aoc.common.parser.{Parser, Trace}
 import doodle.java2d.*
 import doodle.syntax.all.*
 import scala.math.BigDecimal.RoundingMode
@@ -125,37 +126,18 @@ object Util:
    *
    * Bottom left corner is Pos(0, 0), so North is Up and East is to the right.
    */
-  def mapParser[A](tileParser: Parser[A], ignore: Option[Parser[Any]])(using trace: Trace): Parser[Map[Vector.Pos, A]] =
-    (ctx, start) =>
-      import Parser.{Fail, Ok}
-      val in    = ctx.in
-      // The map is the block of consecutive non-empty lines starting here, as (start, end) offsets.
-      val lines = Iterator
-        .unfold(start) { lineStart =>
-          val end = in.indexOf('\n', lineStart) match
-            case -1 => in.length
-            case i  => i
-          Option.when(lineStart <= in.length && end > lineStart)((lineStart, end) -> (end + 1))
-        }
-        .toVector
-      if lines.isEmpty then ctx.fail(start, "map", trace)
-      else
-        var result = Map.empty[Vector.Pos, A]
-        var failed = false
-        for ((lineStart, lineEnd), row) <- lines.zipWithIndex if !failed do
-          val y   = lines.size - 1 - row
-          var pos = lineStart
-          while !failed && pos < lineEnd do
-            val next = tileParser.run(ctx, pos) match
-              case Ok(a, next) =>
-                result = result.updated(Vector.Pos(pos - lineStart, y), a)
-                next
-              case Fail        =>
-                ignore.map(_.run(ctx, pos)) match
-                  case Some(Ok(_, next)) => next
-                  case _                 => -1
-            if next > pos then pos = next else failed = true
-        if failed then Fail else Ok(result, lines.last._2)
+  def mapParser[A](tileParser: Parser[A], ignore: Option[Parser[Any]])(using Trace): Parser[Map[Vector.Pos, A]] =
+    val skipped: Parser[Option[A]] = ignore.fold(Parser.fail("a map tile"))(_.as(None))
+    // Each cell with its x coordinate: inside feedInto the offset is the offset in the line.
+    val cell                       = Parser.offset <*> (tileParser.map(Some(_)) | skipped)
+    val row                        = Parser.parseNonEmptyLine.feedInto(cell.many <* Parser.end.label("end of line"))
+    Parser.multiple(1, None, Some(Parser.eatString("\n")))(row).map { rows =>
+      val tiles = for
+        (cells, y) <- rows.reverse.zipWithIndex // the last line is y = 0
+        case (x, Some(a)) <- cells
+      yield Vector.Pos(x, y) -> a
+      tiles.toMap
+    }
   end mapParser
 
   def visualizeMap[A](

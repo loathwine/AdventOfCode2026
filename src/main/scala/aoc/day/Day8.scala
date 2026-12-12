@@ -2,14 +2,15 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.{ImplicitParser, Parser}
 import aoc.common.Input.InputString
-import aoc.common.ParserDsl.*
+import aoc.common.parser.{ImplicitParser, Parser}
+import aoc.common.parser.ParserDsl.*
 import aoc.day.DayCase.{Puzzle, Test}
 
 object Day8 extends Day:
   type P1 = String
   type P2 = String
+  type P  = Problem
 
   case class Problem(seed: String, passwordStart: Int, passwordLen: Int):
     def letter(i: Long): Char =
@@ -46,14 +47,8 @@ object Day8 extends Day:
       (start to end).map(letter).mkString
   end Problem
 
-  object Problem:
-    given Parser[Problem] = p"""Seed: $word
-                               |Password start: $int
-                               |Password length: $int""".as[Problem]
-
-  def part1(in: String): Task[P1] = ZIO.attempt {
-    val problem = ImplicitParser[Problem].unsafeParse(in)
-    val res     = LazyList
+  def part1(problem: P): P1 =
+    val res = LazyList
       .iterate(problem.seed -> 1)((passwd, n) => (passwd + passwd.slice(n - 1, 2 * n - 1).reverse, n + 1))
       .map(_._1)
       .collectFirst {
@@ -61,13 +56,14 @@ object Day8 extends Day:
           passwd.slice(problem.passwordStart - 1, problem.passwordStart - 1 + problem.passwordLen)
       }
     res.get
-  }
 
-  def part2(in: String): Task[P2] = ZIO.attempt {
-    val problem = ImplicitParser[Problem].unsafeParse(in)
-    val start   = 100000000000000L + problem.passwordStart
+  def part2(problem: P): P2 =
+    val start = 100000000000000L + problem.passwordStart
     problem.slice(start, start + problem.passwordLen - 1)
-  }
+
+  val parser = p"""Seed: $word
+                  |Password start: $int
+                  |Password length: $int""".as[Problem]
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

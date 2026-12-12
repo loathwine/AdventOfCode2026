@@ -2,17 +2,18 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.{Parser, Util}
-import aoc.common.ImplicitParser.{*, given}
 import aoc.common.Input.InputString
+import aoc.common.Util
 import aoc.common.Vector.Pos
+import aoc.common.parser.ImplicitParser.{*, given}
+import aoc.common.parser.Parser
 import aoc.day.DayCase.{Puzzle, Test}
 
 object Day3 extends Day:
   type P1 = Int
   type P2 = Int
+  type P  = Set[Pos]
 
-  val parseForrest = Util.mapParser(Parser.parseChar('#'), Some(Parser.parseChar('.'))).map(_.keySet)
   case class Square(topLeft: Pos, bottomRight: Pos):
     lazy val topRight          = Pos(bottomRight.x, topLeft.y)
     lazy val bottomLeft        = Pos(topLeft.x, bottomRight.y)
@@ -28,9 +29,8 @@ object Day3 extends Day:
   (x1, y2)    (x2, y2) <- BottomRight
    */
 
-  def part1(in: String): Task[P1] = ZIO.attempt {
-    val trees: Set[Pos] = parseForrest.unsafeParse(in)
-    val squares         = for
+  def part1(trees: P): P1 =
+    val squares = for
       topLeft     <- trees
       bottomRight <- trees.filter(t => t.x > topLeft.x && t.y < topLeft.y)
       square       = Square(topLeft, bottomRight)
@@ -39,7 +39,6 @@ object Day3 extends Day:
     yield Square(topLeft, bottomRight)
 
     squares.size
-  }
 
   /*
   View it more like spanning a plane.
@@ -53,9 +52,8 @@ object Day3 extends Day:
       |    |
       p3   p4
    */
-  def part2(in: String): Task[P2] = ZIO.attempt {
-    val trees: Set[Pos] = parseForrest.unsafeParse(in)
-    val squares         = for
+  def part2(trees: P): P2 =
+    val squares = for
       topLeft    <- trees
       topRight   <- trees.filter(t => t.x > topLeft.x)
       topRightDir = (topRight - topLeft).toDir
@@ -66,7 +64,8 @@ object Day3 extends Day:
     yield Set(topLeft, topRight, bottomLeft, bottomRight)
 
     squares.size
-  }
+
+  val parser = Util.mapParser(Parser.parseChar('#'), Some(Parser.parseChar('.'))).map(_.keySet)
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

@@ -2,11 +2,12 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.{GraphUtil, ImplicitParser, Parser, Util}
-import aoc.common.ImplicitParser.{*, given}
+import aoc.common.{GraphUtil, Util}
 import aoc.common.Input.InputString
-import aoc.common.ParserDsl.*
 import aoc.common.Vector.Pos
+import aoc.common.parser.{ImplicitParser, Parser}
+import aoc.common.parser.ImplicitParser.{*, given}
+import aoc.common.parser.ParserDsl.*
 import aoc.day.DayCase.{Puzzle, Test}
 
 /*
@@ -66,27 +67,15 @@ import aoc.day.DayCase.{Puzzle, Test}
 object Day6 extends Day:
   type P1 = Int
   type P2 = Pos
+  type P  = Problem
 
   type Vertex = Int
 
   case class Graph(adj: Map[Vertex, List[Vertex]])
   case class Problem(target: Vertex, fixed: Map[Vertex, Pos], graph: Graph)
 
-  object Problem:
-    private case class Edge(from: Vertex, to: Vertex)
-    private val edges      = p"$int-${int.sepBy(",")}".map((from, tos) => tos.map(Edge(from, _)))
-    private val parseGraph = edges.lines.map { edgeLists =>
-      val edges         = edgeLists.flatten.toSet
-      val edgesBothDirs = edges ++ edges.map(edge => Edge(edge.to, edge.from))
-      Graph(edgesBothDirs.toList.groupMap(_.from)(_.to))
-    }
-    private val fixed      = p"$int:$int,$int".map((id, x, y) => id -> Pos(x, y)).lines.map(_.toMap)
-
-    given Parser[Problem] = p"$int\n$fixed\n$parseGraph".as[Problem]
-  end Problem
-
-  def part1(in: String): Task[P1] = ZIO.attempt {
-    val graph              = ImplicitParser.unsafeParse[Problem](in).graph
+  def part1(problem: P): P1 =
+    val graph              = problem.graph
     val numVertices        = graph.adj.size
     val diagWidth          = math.sqrt(numVertices).round.toInt
     val corners            = graph.adj.filter(_._2.size == 2).keySet
@@ -97,7 +86,6 @@ object Day6 extends Day:
     val midDiagOrthogonal  = GraphUtil.bfs(anOrthogonalCorner, graph.adj).drop(diagWidth - 1).head
     val mid                = midDiag.intersect(midDiagOrthogonal)
     mid.head
-  }
 
   enum CoordSysTransformation:
     case Flipped(xAxis: Boolean)
@@ -115,9 +103,8 @@ object Day6 extends Day:
     def viewedFrom(transformations: List[CoordSysTransformation]): Vertex => Pos =
       base.apply andThen transformations.map(_.asFunction).fold[Pos => Pos](identity)(_ andThen _)
 
-  def part2(in: String): Task[P2] = ZIO.attempt {
-    val problem = ImplicitParser.unsafeParse[Problem](in)
-    val graph   = problem.graph
+  def part2(problem: P): P2 =
+    val graph = problem.graph
 
     val corners      = graph.adj.filter(_._2.size == 2).keySet
     val origo        = corners.head
@@ -177,7 +164,17 @@ object Day6 extends Day:
       Option.when(expected.forall((v, p) => finalTransform(v) == p))((foundTarget = finalTransform(problem.target)))
 
     combinations.view.flatMap(validCoordinateSystem).head.foundTarget
+  end part2
+
+  private case class Edge(from: Vertex, to: Vertex)
+  private val edges = p"$int-${int.sepBy(",")}".map((from, tos) => tos.map(Edge(from, _)))
+  private val graph = edges.lines.map { edgeLists =>
+    val edges         = edgeLists.flatten.toSet
+    val edgesBothDirs = edges ++ edges.map(edge => Edge(edge.to, edge.from))
+    Graph(edgesBothDirs.toList.groupMap(_.from)(_.to))
   }
+  private val fixed = p"$int:$int,$int".map((id, x, y) => id -> Pos(x, y)).lines.map(_.toMap)
+  val parser        = p"$int\n$fixed\n$graph".as[Problem]
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

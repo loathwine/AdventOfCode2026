@@ -2,10 +2,11 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.{GraphUtil, Parser}
+import aoc.common.GraphUtil
 import aoc.common.Input.InputString
-import aoc.common.ParserDsl.*
 import aoc.common.data.Digit
+import aoc.common.parser.Parser
+import aoc.common.parser.ParserDsl.*
 import aoc.day.DayCase.{Puzzle, Test}
 
 /*
@@ -15,6 +16,7 @@ import aoc.day.DayCase.{Puzzle, Test}
 object Day5 extends Day:
   type P1 = BigInt
   type P2 = BigInt
+  type P  = List[Button]
 
   type State = BigInt
 
@@ -36,24 +38,21 @@ object Day5 extends Day:
     case Oct           => BigInt(at.toString(8))
     case Bksp          => at / 10
 
-  val buttonParser: Parser[Button] =
-    p"[$digit]".as[Append] | p"[*$digit]".as[Mul] | p"[/$digit]".as[Div] | p"[$digit->$digit]".as[Replace] |
-      p"[oct]".as(Oct) | p"[bksp]".as(Bksp)
-
-  def part1(in: String): Task[P1] = ZIO.attempt {
-    val buttons = buttonParser.sepBy(" ").unsafeParse(in)
+  def part1(buttons: P): P1 =
     GraphUtil.bfs(BigInt(0), at => buttons.map(click(at, _))).take(4).flatten.sum
-  }
 
-  def part2(in: String): Task[P2] = ZIO.attempt {
-    val buttons = buttonParser.sepBy(" ").unsafeParse(in)
+  def part2(buttons: P): P2 =
 
     def clickLimited(at: State, button: Button): State =
       val res = click(at, button)
       if res > 9999 then at else res
 
     GraphUtil.bfs(BigInt(0), at => buttons.map(clickLimited(at, _))).flatten.sum
-  }
+
+  val button: Parser[Button] =
+    p"[$digit]".as[Append] | p"[*$digit]".as[Mul] | p"[/$digit]".as[Div] | p"[$digit->$digit]".as[Replace] |
+      p"[oct]".as(Oct) | p"[bksp]".as(Bksp)
+  val parser                 = button.sepBy(" ")
 
   val cases: List[DayCase[P1, P2]] = List(
     Test("example", InputString("[9] [*9] [/2] [1->9] [oct] [bksp]"), 4268, 35332647),

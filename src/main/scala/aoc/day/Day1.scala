@@ -3,24 +3,24 @@ package aoc.day
 import zio.*
 
 import DayCase.{Puzzle, Test}
-import aoc.common.ImplicitParser.{*, given}
 import aoc.common.Input.InputString
-import aoc.common.Parser
 import aoc.common.Util.frequency
+import aoc.common.parser.ImplicitParser.{*, given}
+import aoc.common.parser.Parser
+import aoc.common.parser.ParserDsl.*
 
 object Day1 extends Day:
   type P1 = Int
   type P2 = Int
+  type P  = List[Int]
 
-  def part1(in: String): Task[P1] = ZIO.attempt {
-    val nums = Parser.separatedBy("\n")(Parser.parseInt(10)).unsafeParse(in)
+  def part1(nums: P): P1 =
     nums.frequency.toList.map((k, v) => (key = k, count = v)).sortBy(_.count: Int).map(_.key).reverse.take(3).product
-  }
 
-  def part2(in: String): Task[P2] = ZIO.attempt {
-    val nums = Parser.separatedBy("\n")(Parser.parseInt(10)).unsafeParse(in)
+  def part2(nums: P): P2 =
     nums.frequency.toList.map((k, v) => (key = k, count = v)).sortBy(_.count: Int).map(_.key).take(3).product
-  }
+
+  val parser = int.lines
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

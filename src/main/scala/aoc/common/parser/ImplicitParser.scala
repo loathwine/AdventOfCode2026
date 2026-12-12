@@ -1,8 +1,8 @@
-package aoc.common
+package aoc.common.parser
 
 import zio.prelude.{NonEmptyList, NonEmptyMap}
 
-import aoc.common.Parser
+import aoc.common.parser.Parser
 import neotype.WrappedType
 import neotype.common.PositiveInt
 import scala.language.implicitConversions

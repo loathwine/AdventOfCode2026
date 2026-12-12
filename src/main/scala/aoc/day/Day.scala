@@ -5,24 +5,24 @@ import zio.Console.printLine
 
 import aoc.common.{Input, Tabulator}
 import aoc.common.Util.normalizeNewLine
-import aoc.day.Day.dayString
+import aoc.common.parser.Parser
+import aoc.day.Day.{dayString, DayCaseSummary}
 import aoc.day.DayCase
 
 trait Day extends ZIOAppDefault:
   type P1
   type P2
 
-  def logic: ZIO[Scope, Throwable, Unit] =
-    ZIO.foreachDiscard(cases) { dayCase =>
-      for
-        _    <- printLine(s"${dayCase.style}----- ${dayCase.name} -----${Console.RESET}")
-        in   <- dayCase.input.getInput.map(normalizeNewLine)
-        s1   <- dayString("Part1", part1(in), dayCase.expectedOutputPart1)
-        s2   <- dayString("Part2", part2(in), dayCase.expectedOutputPart2)
-        table = Tabulator.formatTable(List(List("Part", "Answer", "Duration", "Verdict"), s1.toList, s2.toList))
-        _    <- printLine(table)
-      yield ()
-    }
+  /** The parsed puzzle input, shared by both parts. Use String and `rest` to get the raw input. */
+  type P
+
+  def parser: Parser[P]
+
+  def part1(problem: P): P1
+
+  def part2(problem: P): P2
+
+  def cases: List[DayCase[P1, P2]]
 
   /** Day number from object name, e.g. Day7 -> 7. */
   lazy val dayNumber: Int =
@@ -37,11 +37,26 @@ trait Day extends ZIOAppDefault:
   /** Your personal puzzle input for this day, downloaded from adventofcode.com on first use. */
   def puzzleInput: Input = Input.AocInput(dayNumber)
 
-  def part1(in: String): Task[P1]
-
-  def part2(in: String): Task[P2]
-
-  def cases: List[DayCase[P1, P2]]
+  /** Parses each case once, then runs both parts on the result. */
+  def logic: ZIO[Scope, Throwable, Unit] =
+    ZIO.foreachDiscard(cases) { dayCase =>
+      for
+        _             <- printLine(s"${dayCase.style}----- ${dayCase.name} -----${Console.RESET}")
+        in            <- dayCase.input.getInput.map(normalizeNewLine)
+        (dur, parsed) <- ZIO.attempt(parser.parse(in)).timed
+        parse          = DayCaseSummary("Parse", if parsed.isRight then "" else "Error", s"${dur.toMillis} ms", None)
+        parts         <- parsed match
+                           case Left(error)    =>
+                             printLine(error.render).as(Nil)
+                           case Right(problem) =>
+                             for
+                               s1 <- dayString("Part1", ZIO.attempt(part1(problem)), dayCase.expectedOutputPart1)
+                               s2 <- dayString("Part2", ZIO.attempt(part2(problem)), dayCase.expectedOutputPart2)
+                             yield List(s1, s2)
+        header         = List("Part", "Answer", "Duration", "Verdict")
+        _             <- printLine(Tabulator.formatTable(header :: (parse :: parts).map(_.toList)))
+      yield ()
+    }
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] = logic
 end Day

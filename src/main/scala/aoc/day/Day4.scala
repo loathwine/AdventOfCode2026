@@ -2,10 +2,11 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.ImplicitParser.{*, given}
 import aoc.common.Input.InputString
-import aoc.common.Parser
 import aoc.common.Util.uninterleaved
+import aoc.common.parser.ImplicitParser.{*, given}
+import aoc.common.parser.Parser
+import aoc.common.parser.ParserDsl.*
 import aoc.day.DayCase.{Puzzle, Test}
 import neotype.common.PositiveInt
 import scala.collection.View
@@ -13,6 +14,7 @@ import scala.collection.View
 object Day4 extends Day:
   type P1 = Int
   type P2 = Int
+  type P  = String
 
   /*
   Idea: constraint solver. Imagine a target string T=abcdefgh and length n
@@ -42,15 +44,15 @@ object Day4 extends Day:
       (1 to target.length).view.flatMap(i => solveWithLen(PositiveInt.makeOrThrow(i))).head
   end Solver
 
-  def part1(in: String): Task[P1] = ZIO.attempt {
+  def part1(in: P): P1 =
     val cases = in.linesIterator.toList
     cases.map(Solver(_).shortestSolution.length).sum
-  }
 
-  def part2(in: String): Task[P2] = ZIO.attempt {
+  def part2(in: P): P2 =
     val singleCase = in.linesIterator.mkString
     Solver(singleCase).shortestSolution.length
-  }
+
+  val parser = rest
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

@@ -2,16 +2,18 @@ package aoc.day
 
 import zio.*
 
-import aoc.common.{Parser, Util}
-import aoc.common.ImplicitParser.{*, given}
 import aoc.common.Input.InputString
+import aoc.common.Util
 import aoc.common.Util.getFirstRepeated
 import aoc.common.Vector.{Dir, Pos}
+import aoc.common.parser.ImplicitParser.{*, given}
+import aoc.common.parser.Parser
 import aoc.day.DayCase.{Puzzle, Test}
 
 object Day9 extends Day:
   type P1 = Long
   type P2 = Int
+  type P  = Map[Pos, Char]
 
   type Trace = '|' | '-' | 'F' | '7' | 'L' | 'J'
   val allTraces = Set[Trace]('|', '-', 'F', '7', 'L', 'J')
@@ -83,18 +85,16 @@ object Day9 extends Day:
       base.toLong * posFactor
     }.sum
 
-  def part1(in: String): Task[P1] = ZIO.attempt {
-    val board   = Util.mapParser(Parser.parseAnyChar, ignore = Some(Parser.parseChar('#'))).unsafeParse(in)
+  def part1(board: P): P1 =
     val deduced = LazyList.iterate(board)(deduce).getFirstRepeated
     printTime(deduced)
-  }
 
-  def part2(in: String): Task[P2] = ZIO.attempt {
-    val board   = Util.mapParser(Parser.parseAnyChar, ignore = Some(Parser.parseChar('#'))).unsafeParse(in)
+  def part2(board: P): P2 =
     val deduced = LazyList.iterate(board)(deduce).getFirstRepeated
     println(deduced.count(_._2 == '.'))
     ???
-  }
+
+  val parser = Util.mapParser(Parser.parseAnyChar, ignore = Some(Parser.parseChar('#')))
 
   val cases: List[DayCase[P1, P2]] = List(
     Test(

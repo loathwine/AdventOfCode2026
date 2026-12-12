@@ -1,4 +1,4 @@
-package aoc.common
+package aoc.common.parser
 
 import scala.quoted.*
 
