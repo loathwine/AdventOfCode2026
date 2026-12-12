@@ -4,7 +4,7 @@ import zio.*
 
 import aoc.common.{GraphUtil, Parser}
 import aoc.common.Input.InputString
-import aoc.common.Parser.{eatString, parseDigit}
+import aoc.common.ParserDsl.*
 import aoc.common.data.Digit
 import aoc.day.DayCase.{Puzzle, Test}
 
@@ -36,28 +36,17 @@ object Day5 extends Day:
     case Oct           => BigInt(at.toString(8))
     case Bksp          => at / 10
 
-  val buttonParser: Parser[Button] = eatString("[") *> Parser.oneOf(
-    parseDigit.map(Append.apply) <* "]",
-    Seq(
-      eatString("*") *> parseDigit.map(Mul.apply),
-      eatString("/") *> parseDigit.map(Div.apply),
-      for
-        x <- parseDigit
-        _ <- eatString("->")
-        y <- parseDigit
-      yield Replace(x, y),
-      eatString("oct").as(Oct),
-      eatString("bksp").as(Bksp)
-    ).map(_ <* "]")*
-  )
+  val buttonParser: Parser[Button] =
+    p"[$digit]".as[Append] | p"[*$digit]".as[Mul] | p"[/$digit]".as[Div] | p"[$digit->$digit]".as[Replace] |
+      p"[oct]".as(Oct) | p"[bksp]".as(Bksp)
 
   def part1(in: String): Task[P1] = ZIO.attempt {
-    val buttons = Parser.separatedBy(" ")(buttonParser).unsafeParse(in)
+    val buttons = buttonParser.sepBy(" ").unsafeParse(in)
     GraphUtil.bfs(BigInt(0), at => buttons.map(click(at, _))).take(4).flatten.sum
   }
 
   def part2(in: String): Task[P2] = ZIO.attempt {
-    val buttons = Parser.separatedBy(" ")(buttonParser).unsafeParse(in)
+    val buttons = buttonParser.sepBy(" ").unsafeParse(in)
 
     def clickLimited(at: State, button: Button): State =
       val res = click(at, button)

@@ -125,37 +125,37 @@ object Util:
    *
    * Bottom left corner is Pos(0, 0), so North is Up and East is to the right.
    */
-  def mapParser[A](tileParser: Parser[A], ignore: Option[Parser[Any]]): Parser[Map[Vector.Pos, A]] =
-    val ignoreParser: Parser[Any] = ignore.getOrElse(Parser.succeed(()))
-
-    def getX(origSize: Int): Parser[Int] = for remainingLen <- Parser.peekRemainingLen
-    yield origSize - remainingLen
-
-    def parseLine(origSize: Int, y: Int): Parser[Map[Vector.Pos, A]] = getX(origSize).flatMap { x =>
-      if x == origSize then Parser.succeed(Map.empty)
+  def mapParser[A](tileParser: Parser[A], ignore: Option[Parser[Any]])(using trace: Trace): Parser[Map[Vector.Pos, A]] =
+    (ctx, start) =>
+      import Parser.{Fail, Ok}
+      val in    = ctx.in
+      // The map is the block of consecutive non-empty lines starting here, as (start, end) offsets.
+      val lines = Iterator
+        .unfold(start) { lineStart =>
+          val end = in.indexOf('\n', lineStart) match
+            case -1 => in.length
+            case i  => i
+          Option.when(lineStart <= in.length && end > lineStart)((lineStart, end) -> (end + 1))
+        }
+        .toVector
+      if lines.isEmpty then ctx.fail(start, "map", trace)
       else
-        for
-          aOrAny <- tileParser.orElseEither(ignoreParser)
-          m      <- aOrAny match
-                      case Left(a)  => parseLine(origSize, y).map(_.updated(Vector.Pos(x, y), a))
-                      case Right(_) => parseLine(origSize, y)
-        yield m
-    }
-
-    def lineParser(y: Int): Parser[Map[Vector.Pos, A]] = Parser.peekRemainingLen.flatMap(parseLine(_, y))
-
-    val reverseLines: Parser[Unit] = (s: String) =>
-      val lines = s.split("\n")
-      Some(() -> lines.reverse.mkString("\n"))
-
-    Parser
-      .nonEmptyListOf("\n")(Parser.parseNonEmptyLine)
-      .map(_.mkString("\n"))
-      .feedInto(for
-        _           <- reverseLines
-        lines       <- Parser.nonEmptyListOf("\n")(Parser.parseLine).map(_.zipWithIndex)
-        lineResults <- Parser.foreach(lines.map { case (line, y) => Parser.succeed(line).feedInto(lineParser(y)) })
-      yield lineResults.foldLeft(Map.empty[Vector.Pos, A])(_ ++ _))
+        var result = Map.empty[Vector.Pos, A]
+        var failed = false
+        for ((lineStart, lineEnd), row) <- lines.zipWithIndex if !failed do
+          val y   = lines.size - 1 - row
+          var pos = lineStart
+          while !failed && pos < lineEnd do
+            val next = tileParser.run(ctx, pos) match
+              case Ok(a, next) =>
+                result = result.updated(Vector.Pos(pos - lineStart, y), a)
+                next
+              case Fail        =>
+                ignore.map(_.run(ctx, pos)) match
+                  case Some(Ok(_, next)) => next
+                  case _                 => -1
+            if next > pos then pos = next else failed = true
+        if failed then Fail else Ok(result, lines.last._2)
   end mapParser
 
   def visualizeMap[A](

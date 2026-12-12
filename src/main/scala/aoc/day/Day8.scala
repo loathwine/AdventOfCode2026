@@ -4,6 +4,7 @@ import zio.*
 
 import aoc.common.{ImplicitParser, Parser}
 import aoc.common.Input.InputString
+import aoc.common.ParserDsl.*
 import aoc.day.DayCase.{Puzzle, Test}
 
 object Day8 extends Day:
@@ -46,12 +47,9 @@ object Day8 extends Day:
   end Problem
 
   object Problem:
-    import Parser.*
-    given Parser[Problem] = for
-      seed          <- eatString("Seed: ") *> parseWord <* "\n"
-      passwordStart <- eatString("Password start: ") *> parseInt(10) <* "\n"
-      passwordLen   <- eatString("Password length: ") *> parseInt(10)
-    yield Problem(seed, passwordStart, passwordLen)
+    given Parser[Problem] = p"""Seed: $word
+                               |Password start: $int
+                               |Password length: $int""".as[Problem]
 
   def part1(in: String): Task[P1] = ZIO.attempt {
     val problem = ImplicitParser[Problem].unsafeParse(in)

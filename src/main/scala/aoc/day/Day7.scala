@@ -5,6 +5,7 @@ import zio.*
 import aoc.common.{GraphUtil, ImplicitParser, Parser, Util}
 import aoc.common.ImplicitParser.{*, given}
 import aoc.common.Input.InputString
+import aoc.common.ParserDsl.*
 import aoc.common.Util.getFirstRepeated
 import aoc.common.Vector.{Dir, Pos}
 import aoc.day.Day7.FindAt.{Between, Exactly, Relative}
@@ -43,8 +44,6 @@ object Day7 extends Day:
     val factsMap = facts
       .groupMap(_._1)(_._2)
 
-    
-
     var memo: Map[Label, Option[Pos]] = Map.empty
 
     def positionOf(label: Label): Option[Pos] =
@@ -64,37 +63,12 @@ object Day7 extends Day:
   end Problem
 
   object Problem:
-    import Parser.*
-    val parseLabel: Parser[Label]     = Parser.parseWord
-    val parseSignedInt: Parser[Int]   =
-      (eatString("+") *> ImplicitParser[NonNegativeInt]).orElse(
-        eatString("-") *> ImplicitParser[NonNegativeInt].map(-_)
-      )
-    val findAtParser: Parser[FindAt]  = Parser.oneOf(
-      for
-        _ <- eatString("at ")
-        x <- parseInt(10) <* ","
-        y <- parseInt(10)
-      yield Exactly(Pos(x, y)),
-      for
-        x     <- parseSignedInt <* ","
-        y     <- parseSignedInt <* " from "
-        other <- parseLabel
-      yield Relative(other, Dir(x, y)),
-      for
-        _ <- eatString("between ")
-        a <- parseLabel <* " and "
-        b <- parseLabel
-      yield Between(a, b)
-    )
-    val parseProblem: Parser[Problem] = Parser
-      .separatedBy("\n")(for
-        label  <- parseLabel
-        _      <- eatString(" is ")
-        findAt <- findAtParser
-      yield label -> findAt)
-      .map(_.toMap)
-      .map(Problem.apply)
+    val pos                           = p"$int,$int".as[Pos]
+    val dir                           = p"$signed,$signed".as[Dir]
+    val findAt: Parser[FindAt]        =
+      p"at $pos".as[Exactly] | p"$dir from $word".map((dir, other) => Relative(other, dir)) |
+        p"between $word and $word".as[Between]
+    val parseProblem: Parser[Problem] = p"$word is $findAt".lines.map(_.toMap).as[Problem]
   end Problem
 
   def part1(in: String): Task[P1] = ZIO.attempt {

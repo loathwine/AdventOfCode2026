@@ -6,6 +6,7 @@ import DayCase.{Puzzle, Test}
 import aoc.common.ImplicitParser.{*, given}
 import aoc.common.Input.InputString
 import aoc.common.Parser
+import aoc.common.ParserDsl.*
 
 object DayX extends Day:
   type P1 = Int
@@ -18,7 +19,7 @@ object DayX extends Day:
   def part2(in: String): Task[P2] = ZIO.attempt {
     ???
   }
-
+  
   val cases: List[DayCase[P1, P2]] = List(
     Test("example", InputString.trimmed("""""")),
     Puzzle(puzzleInput)

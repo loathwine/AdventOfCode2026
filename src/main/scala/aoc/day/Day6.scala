@@ -5,6 +5,7 @@ import zio.*
 import aoc.common.{GraphUtil, ImplicitParser, Parser, Util}
 import aoc.common.ImplicitParser.{*, given}
 import aoc.common.Input.InputString
+import aoc.common.ParserDsl.*
 import aoc.common.Vector.Pos
 import aoc.day.DayCase.{Puzzle, Test}
 
@@ -73,34 +74,15 @@ object Day6 extends Day:
 
   object Problem:
     private case class Edge(from: Vertex, to: Vertex)
-    private val parseGraph: Parser[Graph] = Parser
-      .separatedBy("\n")(
-        for
-          from <- Parser.parseInt(10)
-          _    <- Parser.eatString("-")
-          tos  <- Parser.separatedBy(",")(Parser.parseInt(10))
-        yield tos.map(Edge(from, _))
-      )
-      .map { edgeLists =>
-        val edges         = edgeLists.flatten.toSet
-        val edgesBothDirs = edges ++ edges.map(edge => Edge(edge.to, edge.from))
-        Graph(edgesBothDirs.toList.groupMap(_.from)(_.to))
-      }
+    private val edges      = p"$int-${int.sepBy(",")}".map((from, tos) => tos.map(Edge(from, _)))
+    private val parseGraph = edges.lines.map { edgeLists =>
+      val edges         = edgeLists.flatten.toSet
+      val edgesBothDirs = edges ++ edges.map(edge => Edge(edge.to, edge.from))
+      Graph(edgesBothDirs.toList.groupMap(_.from)(_.to))
+    }
+    private val fixed      = p"$int:$int,$int".map((id, x, y) => id -> Pos(x, y)).lines.map(_.toMap)
 
-    given Parser[Problem] = for
-      target <- Parser.parseInt(10) <* "\n"
-      fixed  <- Parser
-                  .separatedBy("\n")(
-                    for // 1:x,y
-                      id <- Parser.parseInt(10) <* ":"
-                      x  <- Parser.parseInt(10) <* ","
-                      y  <- Parser.parseInt(10)
-                    yield id -> Pos(x, y)
-                  )
-                  .map(_.toMap)
-      _      <- Parser.eatString("\n")
-      graph  <- parseGraph
-    yield Problem(target, fixed, graph)
+    given Parser[Problem] = p"$int\n$fixed\n$parseGraph".as[Problem]
   end Problem
 
   def part1(in: String): Task[P1] = ZIO.attempt {
