@@ -63,34 +63,47 @@ object ParserMacros:
         ${ Expr(col) },
         ${ Expr(endCol) },
         ${ Expr(text) },
-        ${ Expr(endLine + 1) }
+        ${ Expr(endLine + 1) },
+        ${ Expr(enclosing) }
       )
     }
 
+  /** The outermost class and the member the macro is being expanded in, e.g. `aoc.day.Day12.parser`. */
+  private def enclosing(using Quotes): String =
+    import quotes.reflect.*
+    def owners(s: Symbol): List[Symbol] = if s.isNoSymbol then Nil else s :: owners(s.maybeOwner)
+    val chain                           = owners(Symbol.spliceOwner)
+    val member                          = chain
+      .find(s =>
+        (s.isDefDef || s.isValDef) && !s.flags.is(Flags.Synthetic) && !s.name.exists(c => c == '$' || c == '<')
+      )
+      .filter(_.name != "macro")
+      .fold("<init>")(_.name)
+    val topClass                        = chain.filter(s => s.isClassDef && !s.flags.is(Flags.Package)).lastOption
+    topClass.fold("")(_.fullName.stripSuffix("$") + ".") + member
+
   private val margin = "^[ \t]*\\|".r
 
-  def interpolate(sc: Expr[StringContext], args: Expr[Seq[Any]])(using Quotes): Expr[Parser[Any]] =
+  /** First half of p"...": the literal text between the holes, with the source position of every piece. */
+  def literals(sc: Expr[StringContext])(using Quotes): Expr[Interpolator] =
     import quotes.reflect.*
 
     val parts = sc match
       case '{ StringContext(${ Varargs(ps) }*) } => ps.toList
       case _                                     => report.errorAndAbort("p\"...\" must be used as a string interpolator")
-    val holes = args match
-      case Varargs(as) => as.toList
-      case _           => report.errorAndAbort("p\"...\" must be used as a string interpolator")
-
-    val raws = parts.map(_.valueOrAbort)
+    val raws  = parts.map(_.valueOrAbort)
 
     // Strip margins only if every continuation line has one.
     val continuations = raws.flatMap(_.split("\n", -1).toList.drop(1))
     val stripMargin   = continuations.nonEmpty && continuations.forall(margin.findPrefixOf(_).isDefined)
 
-    def literals(part: Expr[String], raw: String): List[Expr[Interpolation.Segment]] =
-      val pos    = part.asTerm.pos
-      val pieces = raw.split("\n", -1).toList
-      pieces.zipWithIndex.flatMap { (piece, i) =>
+    /** One literal per source line of the part, so that each knows its own line and column. */
+    def pieces(part: Expr[String], raw: String): Expr[List[Interpolation.Segment]] =
+      val pos   = part.asTerm.pos
+      val lines = raw.split("\n", -1).toList
+      Expr.ofList(lines.zipWithIndex.flatMap { (piece, i) =>
         val stripped = if i > 0 && stripMargin then margin.findPrefixOf(piece).fold(0)(_.length) else 0
-        val rawText  = piece.drop(stripped) + (if i < pieces.size - 1 then "\n" else "")
+        val rawText  = piece.drop(stripped) + (if i < lines.size - 1 then "\n" else "")
         val col      = (if i == 0 then pos.startColumn else 0) + stripped
         val line     = pos.startLine + i
         val text     =
@@ -101,39 +114,19 @@ object ParserMacros:
             make(pos.sourceFile.path, pos.sourceFile.content, line, col, line, col + rawText.stripSuffix("\n").length)
           '{ Interpolation.Segment.Lit(${ Expr(text) }, ${ Expr(rawText) }, $trace) }
         }
-      }
+      })
 
-    val parserClass = TypeRepr.of[Parser[Any]].typeSymbol
+    '{ Interpolator(${ Expr.ofList(parts.zip(raws).map(pieces)) }) }
+  end literals
 
-    val holeInfo: List[(Expr[Interpolation.Segment], Option[TypeRepr])] = holes.map { hole =>
-      val term  = hole.asTerm
-      val tpe   = term.tpe.widen
-      if !(tpe <:< TypeRepr.of[Parser[Any]]) then
-        report.errorAndAbort(s"holes in p\"...\" must be Parsers, but this is a ${tpe.show}", term.pos)
-      val elem  = tpe.baseType(parserClass).typeArgs.head
-      val keep  = !(elem =:= TypeRepr.of[Unit])
-      val pos   = term.pos
+  /** Second half: the parsers in the holes, with their source positions. `R` is the result type `apply` declared. */
+  def holes[R: Type](self: Expr[Interpolator], holeExprs: Expr[Parser[Any]]*)(using Quotes): Expr[Parser[R]] =
+    import quotes.reflect.*
+    val holes = holeExprs.toList.map { hole =>
+      val pos   = hole.asTerm.pos
       val trace =
         make(pos.sourceFile.path, pos.sourceFile.content, pos.startLine, pos.startColumn, pos.endLine, pos.endColumn)
-      (
-        '{ Interpolation.Segment.Hole(${ hole.asExprOf[Parser[Any]] }, ${ Expr(keep) }, $trace) },
-        Option.when(keep)(elem)
-      )
+      '{ Interpolation.Segment.Hole($hole, $trace) }
     }
-
-    // part0 hole0 part1 hole1 ... partN
-    val segments = parts.zip(raws).zipAll(holeInfo.map(h => Some(h._1)), null, None).flatMap {
-      case ((part, raw), hole) => literals(part, raw) ++ hole
-    }
-
-    val kept   = holeInfo.flatMap(_._2)
-    val result = kept match
-      case Nil                     => TypeRepr.of[Unit]
-      case one :: Nil              => one
-      case many if many.size <= 22 => defn.TupleClass(many.size).typeRef.appliedTo(many)
-      case many                    => report.errorAndAbort(s"too many holes in p\"...\" (${many.size}, max is 22)")
-
-    result.asType match
-      case '[t] => '{ Interpolation.parser(${ Expr.ofList(segments) }).asInstanceOf[Parser[t]] }
-  end interpolate
+    '{ Interpolation.parser($self.literals, ${ Expr.ofList(holes) }).asInstanceOf[Parser[R]] }
 end ParserMacros

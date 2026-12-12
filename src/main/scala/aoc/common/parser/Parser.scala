@@ -1,6 +1,7 @@
 package aoc.common.parser
 
 import aoc.common.data.Digit
+import aoc.common.parser.DebugSession.Kind
 import aoc.common.parser.Res.{Fail, Ok}
 import neotype.common.NonNegativeInt
 import scala.annotation.tailrec
@@ -15,6 +16,7 @@ import scala.language.implicitConversions
 //   ParserDsl.scala     p"..." and short names, what a Day imports
 //   ParserRun.scala     Res / Failure / Env: what running a parser produces
 //   ParseError.scala    rendering a Failure as a compiler-style message
+//   DebugSession.scala / DebugView.scala   what .debug records, and the HTML page it becomes
 //   Interpolation.scala / ParserMacros.scala / Trace.scala   the machinery behind p"..." and source locations
 trait Parser[+A]:
   self =>
@@ -22,11 +24,15 @@ trait Parser[+A]:
 
   /** Parses the whole input (trailing whitespace is allowed). */
   def parse(s: String)(using trace: Trace): Either[ParseError, A] =
-    run(Env(s), 0) match
+    val env    = Env(s)
+    val result = run(env, 0) match
       case Ok(a, next, _) if s.drop(next).forall(_.isWhitespace) => Right(a)
       case Ok(_, next, hints)                                    =>
         Left(ParseError(s, hints ++ Failure(next, "end of input", trace), trace))
       case Fail(failure)                                         => Left(ParseError(s, failure, trace))
+    // Only when a .debug parser ran: write what it recorded as an HTML page.
+    if !env.session.isEmpty then DebugView.write(s, env.session, result.left.toOption.map(_.failure))
+    result
 
   def unsafeParse(s: String)(using Trace): A = parse(s).fold(throw _, identity)
 
@@ -66,7 +72,7 @@ trait Parser[+A]:
   def feedInto[B](p: Parser[B])(implicit ev: A <:< String, trace: Trace): Parser[B] = (env, pos) =>
     self.run(env, pos) match
       case Ok(a, next, hints) =>
-        p.run(env.copy(text = ev(a)), 0).mapFailure(_.shift(pos)) match
+        p.run(env.copy(text = ev(a), origin = env.origin + pos), 0).mapFailure(_.shift(pos)) match
           case Ok(b, _, more) => Ok(b, next, hints ++ more)
           case Fail(failure)  => Fail(hints ++ failure)
       case fail: Fail         => fail
@@ -75,9 +81,11 @@ trait Parser[+A]:
 
   /** Tries this parser, and if it fails tries `other` from the same position. */
   infix def orElse[B >: A](other: Parser[B]): Parser[B] = (env, pos) =>
-    self.run(env, pos) match
-      case Fail(failure) => other.run(env, pos).withHints(failure)
-      case ok            => ok
+    env.group(Kind.Choice, pos, "one of") {
+      self.run(env, pos) match
+        case Fail(failure) => other.run(env, pos).withHints(failure)
+        case ok            => ok
+    }
 
   def |[B >: A](other: Parser[B]): Parser[B] = orElse(other)
 
@@ -86,7 +94,12 @@ trait Parser[+A]:
   infix def orElseEither[B](other: Parser[B]): Parser[Either[A, B]] =
     self.map(Left(_)).orElse(other.map(Right(_)))
 
-  def option: Parser[Option[A]] = self.map(Some(_)).orElse(Parser.succeed(None))
+  def option: Parser[Option[A]] = (env, pos) =>
+    env.group(Kind.Choice, pos, "optional") {
+      self.run(env, pos) match
+        case Ok(a, next, hints) => Ok(Some(a), next, hints)
+        case Fail(failure)      => Ok(None, pos, failure)
+    }
 
   def ? : Parser[Option[A]] = option
 
@@ -116,12 +129,12 @@ trait Parser[+A]:
       case Fail(failure) if failure.pos <= pos => Fail(Failure(pos, name, trace))
       case res                                 => res
 
-  /** Prints every step taken by this parser and the parsers inside it. */
-  def debug(using Trace): Parser[A] = debug(step = false)
-
-  /** With `step = true` it waits for Enter after every step (type `c` + Enter to run to the end). */
-  def debug(step: Boolean)(using trace: Trace): Parser[A] = (env, pos) =>
-    env.copy(debugger = Some(Debugger(step))).named(pos, trace.snippet, trace)(self.run(_, pos))
+  /** Records every step taken by this parser and the parsers inside it. When parsing is over, the steps are written
+    * to an HTML page (see [[DebugView]]) and a link to it is printed.
+    */
+  def debug(using trace: Trace): Parser[A] = (env, pos) =>
+    val recording = env.copy(recording = true)
+    recording.group(Kind.Root, pos, trace.snippet, trace)(self.run(recording, pos))
 end Parser
 
 object Parser:
@@ -159,16 +172,18 @@ object Parser:
     */
   def multiple[A](min: Int, max: Option[Int], separator: Option[Parser[Any]])(p: Parser[A]): Parser[List[A]] =
     val following = separator.fold(p)(_ *> p)
+    val name      = if separator.isEmpty then "repeated" else "separated"
     (env, start) =>
       @tailrec def loop(found: List[A], count: Int, pos: Int, hints: Failure): Res[List[A]] =
         def stop(hints: Failure) = if count >= min then Ok(found.reverse, pos, hints) else Fail(hints)
         if max.exists(count >= _) then stop(hints)
         else
-          (if count == 0 then p else following).run(env, pos) match
+          val element = if count == 0 then p else following
+          env.group(Kind.Element, pos, s"#${count + 1}")(element.run(env, pos)) match
             case Ok(a, next, more) if next > pos => loop(a :: found, count + 1, next, hints ++ more)
             case Ok(a, _, more)                  => Ok((a :: found).reverse, pos, hints ++ more) // no progress: stop
             case Fail(failure)                   => stop(hints ++ failure)
-      loop(Nil, 0, start, Failure.none)
+      env.group(Kind.Repeat, start, name)(loop(Nil, 0, start, Failure.none))
 
   def filter[A](p: Parser[A])(using Trace): Parser[List[A]] =
     p.orElseEither(parseAnyChar).many.map(_.collect { case Left(a) => a })
@@ -187,12 +202,7 @@ object Parser:
     (env, pos) =>
       f(env.text, pos) match
         case None            => env.fail(pos, label, trace)
-        case Some((a, next)) =>
-          val what = a match
-            case s: String => s"$label = ${ParseError.show(s)}"
-            case _: Char   => label
-            case other     => s"$label = $other"
-          env.ok(pos, what, a, next, trace)
+        case Some((a, next)) => env.ok(pos, label, a, next, trace)
 
   /** The longest non-empty run of characters satisfying `f`. */
   private def takeWhile1(label: String)(f: Char => Boolean)(using Trace): Parser[String] = leaf(label) { (in, pos) =>

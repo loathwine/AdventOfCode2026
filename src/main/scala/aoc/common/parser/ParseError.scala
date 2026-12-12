@@ -20,7 +20,7 @@ final class ParseError(val input: String, val failure: Failure, val startedAt: T
       s"Parse error at input line $line, column $col: expected $expected but found $found\n",
       inputExcerpt(input, line, col, s"expected $expected"),
       sourceExcerpts(failure.expected)
-    ).concat(Option.when(showStart)(s"parse started at ${startedAt.location}\n")).mkString("\n")
+    ).concat(Option.when(showStart)(s"parse started at ${startedAt.frame}\n")).mkString("\n")
 
 object ParseError:
   private val maxWidth        = 110
@@ -49,9 +49,10 @@ object ParseError:
     val shown        = alternatives.sortBy(group => expected.indexOf(group.head)).take(maxAlternatives).map { group =>
       val labels = oneOf(group.map(_.label).distinct)
       callStack(group.head).zipWithIndex.map { case ((site, isHole), i) =>
-        val name = if isHole then s"$$${site.snippet} at " else ""
+        val hole = if isHole then s"$$${site.snippet} " else ""
         val head =
-          if i == 0 then s"$labels is expected by $name${site.location}" else s"  used as $name${site.location}"
+          if i == 0 then s"$labels is expected ${if isHole then "by " else ""}${hole}at ${site.frame}"
+          else s"  used as ${hole}at ${site.frame}"
         s"$head\n${sourceLine(site)}"
       }.mkString
     }

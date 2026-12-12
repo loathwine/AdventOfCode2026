@@ -13,21 +13,20 @@ import aoc.common.parser.ImplicitParser.given
   * p"[$digit]".as[Append] | p"[oct]".as(Oct)
   * }}}
   *
-  * Literal text must match exactly. Every hole is a Parser; the result is the tuple of the hole values, leaving out
-  * holes of type Parser[Unit].
+  * Literal text must match exactly. Every hole is a Parser; the result is the tuple of the hole values.
   *
   * In a multi-line p"""...""", if every line after the first starts with `|` (after indentation), that margin is
   * stripped like stripMargin does. If any line lacks the `|`, nothing is stripped.
   */
 object ParserDsl:
-  extension (inline sc: StringContext)
-    transparent inline def p(inline args: Any*): Parser[Any] = ${ ParserMacros.interpolate('sc, 'args) }
+  extension (inline sc: StringContext) inline def p: Interpolator = ${ ParserMacros.literals('sc) }
 
   def int(using Trace): Parser[Int]                      = Parser.parseInt(10)
   def long(using Trace): Parser[Long]                    = Parser.parseLong(10)
   def bigInt(using Trace): Parser[BigInt]                = Parser.parseBigInt(10)
   def digit(using Trace): Parser[Digit]                  = Parser.parseDigit
   def char(using Trace): Parser[Char]                    = Parser.parseAnyChar
+  def char(c: Char)(using Trace): Parser[Char]           = Parser.parseChar(c)
   def word(using Trace): Parser[String]                  = Parser.parseWord
   def letters(using Trace): Parser[String]               = Parser.parseAlphaWord
   def line(using Trace): Parser[String]                  = Parser.parseLine

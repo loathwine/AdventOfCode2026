@@ -51,44 +51,38 @@ private[parser] enum Res[+A]:
   /** Remembers failures from before this result. */
   def withHints(earlier: Failure): Res[A] = if earlier eq Failure.none then this else mapFailure(earlier ++ _)
 
-/** The input, plus the debugger when running inside `.debug`. */
-private[parser] final case class Env(text: String, debugger: Option[Debugger] = None, depth: Int = 0):
-  import Console.{GREEN, RED, RESET}
+/** The input, plus where to report steps when running inside `.debug`.
+  *
+  * `origin` is where `text` starts in the original input: it is non-zero for parsers run on a piece of it (feedInto).
+  */
+private[parser] final case class Env(
+  text: String,
+  session: DebugSession = DebugSession(),
+  origin: Int = 0,
+  recording: Boolean = false
+):
+  import DebugSession.Kind
 
   /** How many characters of `literal` are found at `pos`. */
   def matching(pos: Int, literal: String): Int =
     literal.indices.find(i => pos + i >= text.length || text(pos + i) != literal(i)).getOrElse(literal.length)
 
   def fail(pos: Int, label: String, trace: Trace): Res[Nothing] =
-    log(pos, s"$RED✗$RESET expected $label", trace)
+    if recording then session.leaf(s"expected $label", ok = false, origin + pos, origin + pos, trace)
     Res.Fail(Failure(pos, label, trace))
 
-  def ok[A](pos: Int, what: String, value: A, next: Int, trace: Trace): Res[A] =
-    log(pos, s"$GREEN✔$RESET $what", trace)
+  def ok[A](pos: Int, label: String, value: A, next: Int, trace: Trace): Res[A] =
+    if recording then session.leaf(label, ok = true, origin + pos, origin + next, trace)
     Res.Ok(value, next)
 
-  /** Runs a named parser, printing when it is entered and how it ended. */
-  def named[A](pos: Int, name: => String, trace: Trace)(run: Env => Res[A]): Res[A] =
-    if debugger.isEmpty then run(this)
+  /** Runs `run` as one step of the debug tree: everything it reports becomes a child of this step. */
+  def group[A](kind: Kind, pos: Int, label: => String, trace: Trace = Trace.unknown)(run: => Res[A]): Res[A] =
+    if !recording then run
     else
-      log(pos, s"▶ $name", trace)
-      val res = run(copy(depth = depth + 1))
+      session.enter(kind, label, trace, origin + pos)
+      val res = run
       res match
-        case Res.Ok(a, next, _) => log(next, s"$GREEN✔$RESET $name = $a", Trace.unknown)
-        case Res.Fail(_)        => log(pos, s"$RED✗$RESET $name", Trace.unknown)
+        case Res.Ok(a, next, _) => session.leave(ok = true, origin + next, String.valueOf(a))
+        case Res.Fail(failure)  => session.leave(ok = false, origin + math.max(failure.pos, pos), "")
       res
-
-  def log(pos: Int, message: => String, trace: Trace): Unit =
-    debugger.foreach(_.step(ParseError.lineCol(text, pos), "│ " * depth + message, text.slice(pos, pos + 24), trace))
 end Env
-
-/** Prints the steps of a parser; with `stepping` it waits for Enter after each one. */
-private[parser] final class Debugger(private var stepping: Boolean):
-  import Console.{BLUE, RESET}
-
-  def step(lineCol: (Int, Int), message: String, upcoming: String, trace: Trace): Unit =
-    val (line, col) = lineCol
-    val source      = if trace eq Trace.unknown then "" else s"  (${trace.file}:${trace.line})"
-    println(f"$BLUE$line%4d:$col%-4d$RESET $message  ${BLUE}at ${ParseError.show(upcoming)}$source$RESET")
-    // readLine gives null when there is no stdin; "c" means continue without stepping.
-    if stepping && Option(scala.io.StdIn.readLine()).forall(_ == "c") then stepping = false
