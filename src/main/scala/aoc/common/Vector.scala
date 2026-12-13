@@ -9,13 +9,17 @@ object Vector:
 
     def -(p: BigPos): BigPos = BigPos(x - p.x, y - p.y)
 
-  case class Pos(x: Int, y: Int):
+  trait Vec2d:
+    def x: Int
+    def y: Int
+
+  case class Pos(x: Int, y: Int) extends Vec2d:
     def +(direction: Dir): Pos = Pos(x + direction.x, y + direction.y)
     def -(p: Pos): Pos         = Pos(x - p.x, y - p.y)
     def length: Double         = math.sqrt(x * x + y * y)
     def toDir: Dir             = Dir(x, y)
 
-  case class Dir(x: Int, y: Int):
+  case class Dir(x: Int, y: Int) extends Vec2d:
     def +(direction: Dir): Dir = Dir(x + direction.x, y + direction.y)
     def unary_-                = Dir(-x, -y)
     def *(i: Int)              = Dir(x * i, y * i)

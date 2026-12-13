@@ -23,8 +23,8 @@ version := "1.0"
 // You can define other libraries as dependencies in your build like this:
 libraryDependencies ++= Seq(
 //  "org.typelevel" %% "cats-core" % "2.9.0",
-  "dev.zio"              %% "zio"           % "2.1.27",
-  "dev.zio"              %% "zio-streams"   % "2.1.27",
+  "dev.zio"              %% "zio"           % "2.1.28",
+  "dev.zio"              %% "zio-streams"   % "2.1.28",
   "dev.zio"              %% "zio-prelude"   % "1.0.0-RC49",
   "io.github.kitlangton" %% "neotype"       % "0.7.2",
   "dev.optics"           %% "monocle-core"  % "3.3.0",
