@@ -4,7 +4,6 @@ import zio.*
 
 import aoc.common.{GraphUtil, Util}
 import aoc.common.Input.InputString
-import aoc.common.Util.getFirstRepeated
 import aoc.common.Vector.{Dir, Pos}
 import aoc.common.parser.ImplicitParser.{*, given}
 import aoc.common.parser.Parser
@@ -110,14 +109,18 @@ object Day9 extends Day:
 
   case class Board(tiles: Map[Pos, Char]):
     lazy val deduced: Board =
-      def deduce(b: Map[Pos, Char]): Map[Pos, Char] = b.map { (p, c) =>
-        if c != '.' then p -> c
-        else
-          alternatives(b, p) match
-            case onlyOption :: Nil => p -> onlyOption
-            case _                 => p -> c
-      }
-      Board(LazyList.iterate(tiles)(deduce).getFirstRepeated)
+      // only '.' cells whose neighbourhood changed need rechecking.
+      @tailrec
+      def deduce(b: Map[Pos, Char], todo: Set[Pos]): Map[Pos, Char] =
+        todo.headOption match
+          case None    => b
+          case Some(p) =>
+            alternatives(b, p) match
+              case onlyOption :: Nil =>
+                val dotNeighbours = all4dirs.map(p + _).filter(n => b.get(n).contains('.'))
+                deduce(b.updated(p, onlyOption), todo - p ++ dotNeighbours)
+              case _                 => deduce(b, todo - p)
+      Board(deduce(tiles, tiles.collect { case (p, '.') => p }.toSet))
 
     def printTime: Long =
       val maxY = tiles.map(_._1.y).max
