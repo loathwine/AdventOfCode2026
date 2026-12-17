@@ -22,6 +22,8 @@ object Day10 extends Day:
   import Tile.*
 
   case class Region(robots: Set[Pos], shelters: Set[Pos], paths: Set[Pos]):
+    // We're assuming two robots can never be in the same place. They are walled off from each other.
+    // This is true for input data. There is only one robot and shelter per subdivided region.
     private def neighbors(p: Pos): Seq[Pos]                      = Dir.all4Dirs.map(p + _).filter(paths.contains)
     private lazy val shortestPathToNearestShelter: Map[Pos, Int] =
       shelters
