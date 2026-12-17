@@ -5,14 +5,14 @@ import zio.*
 import aoc.common.GraphUtil
 import aoc.common.Input.InputString
 import aoc.common.Util.grid
-import aoc.common.Vector.{Dir, Pos}
+import aoc.common.Vector.{isClockwise, Dir, Pos}
 import aoc.common.parser.Parser
 import aoc.common.parser.ParserDsl.*
 import aoc.day.DayCase.{Puzzle, Test}
 
 object Day10 extends Day:
   type P1 = Long
-  type P2 = Int
+  type P2 = Long
   type P  = Problem
 
   enum Tile:
@@ -22,25 +22,44 @@ object Day10 extends Day:
   import Tile.*
 
   case class Region(robots: Set[Pos], shelters: Set[Pos], paths: Set[Pos]):
-    def fewestInstr: Int =
+    private def neighbors(p: Pos): Seq[Pos]                      = Dir.all4Dirs.map(p + _).filter(paths.contains)
+    private lazy val shortestPathToNearestShelter: Map[Pos, Int] =
+      shelters
+        .flatMap(shelter => GraphUtil.shortestPathToAll[Pos, Pos, Int](shelter, neighbors, identity, _ => 1)._1)
+        .toMap
+
+    def fewestInstrOneByOne: Int =
       robots.iterator
-        .flatMap(robot =>
-          GraphUtil
-            .bfs(robot, p => Dir.all4Dirs.map(p + _).filter(paths.contains))
-            .zipWithIndex
-            .collectFirst {
-              case (frontier, jumps) if frontier.exists(shelters.contains) => jumps
-            }
-        )
+        .map(shortestPathToNearestShelter.apply)
         .sum
+
+    def fewestInstrAllAtOnce: Int =
+      GraphUtil
+        .aStar[Set[Pos], Set[Pos], Int](
+          robots,
+          _ == shelters,
+          curr =>
+            Dir.all4Dirs.map(d =>
+              curr.map { p =>
+                val n = p + d
+                if paths.contains(n) then n else p
+              }
+            ),
+          identity,
+          _ => 1,
+          _.map(shortestPathToNearestShelter).max
+        )
+        .map(_._2)
+        .get
+  end Region
 
   case class Problem(regions: List[Region])
 
   def part1(problem: P): P1 =
-    problem.regions.map(_.fewestInstr).map(_.toLong).product
+    problem.regions.map(_.fewestInstrOneByOne).map(_.toLong).product
 
   def part2(problem: P): P2 =
-    ???
+    problem.regions.map(_.fewestInstrAllAtOnce).map(_.toLong).product
 
   val parser = grid(chars('@' -> Robot, 'S' -> Shelter, '.' -> Path), ignore = "#")
     .map(m =>
@@ -81,8 +100,9 @@ object Day10 extends Day:
                             |#.#.#.###.###.#.#.###.#.#
                             |#.#....S#.....#S#...#..S#
                             |#########################""".stripMargin),
-      48384
+      48384,
+      11424
     ),
-    Puzzle(puzzleInput, 27845836800L)
+    Puzzle(puzzleInput, 27845836800L, 684968400L)
   )
 end Day10

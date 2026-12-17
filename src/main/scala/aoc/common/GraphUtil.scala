@@ -61,6 +61,49 @@ object GraphUtil:
     )
   end shortestPath
 
+  /** A* search. Returns the path (including `from`) and its cost.
+    *
+    * `estimatedRemainingCost` estimates the remaining cost from a vertex. It must never overestimate,
+    * constant zero is fine but is plain Dijkstra.
+    */
+  def aStar[Vertex, Edge, Cost](
+    from: Vertex,
+    reachedTo: Vertex => Boolean,
+    neighborFn: Vertex => IterableOnce[Edge],
+    edgeDestinationFn: Edge => Vertex,
+    costFn: Edge => Cost,
+    estimatedRemainingCost: Vertex => Cost
+  )(using N: Numeric[Cost]): Option[(List[Vertex], Cost)] =
+    case class PathEnding(prev: Option[Vertex], end: Vertex, pathCost: Cost, estimate: Cost)
+    // PriorityQueue is a max-heap: lowest estimate (g + h) first, ties broken by highest g (deepest first).
+    given Ordering[PathEnding] = (x: PathEnding, y: PathEnding) =>
+      N.compare(y.estimate, x.estimate) match
+        case 0 => N.compare(x.pathCost, y.pathCost)
+        case c => c
+
+    val previousVertex = mutable.HashMap.empty[Vertex, Option[Vertex]] // Doubles as the closed set.
+    val queue          = mutable.PriorityQueue(PathEnding(None, from, N.zero, estimatedRemainingCost(from)))
+
+    var found = Option.empty[PathEnding]
+    while queue.nonEmpty && found.isEmpty do
+      val pathEnd = queue.dequeue()
+      if !previousVertex.contains(pathEnd.end) then
+        previousVertex(pathEnd.end) = pathEnd.prev
+        if reachedTo(pathEnd.end) then found = Some(pathEnd)
+        else
+          neighborFn(pathEnd.end).iterator.foreach { e =>
+            val to = edgeDestinationFn(e)
+            if !previousVertex.contains(to) then
+              val cost = N.plus(pathEnd.pathCost, costFn(e))
+              queue.enqueue(PathEnding(Some(pathEnd.end), to, cost, N.plus(cost, estimatedRemainingCost(to))))
+          }
+
+    found.map { pathEnd =>
+      val path = List.unfold(Option(pathEnd.end))(_.map(v => v -> previousVertex(v))).reverse
+      path -> pathEnd.pathCost
+    }
+  end aStar
+
   def shortestPathToAll[Vertex, Edge, Cost: Numeric](
     from: Vertex,
     neighborFn: Vertex => Seq[Edge],
