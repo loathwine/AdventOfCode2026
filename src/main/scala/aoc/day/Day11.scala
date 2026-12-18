@@ -48,12 +48,35 @@ object Day11 extends Day:
     yield Update(accSign, c, cond)
   end Update
 
+  case class Range(from: Long, to: Long)
+  case class Ranges(nonOverlapping: List[Range])
+
   case class Program(updates: List[Update]):
     def run(start: Long): Long =
       updates.foldLeft(start)((acc, update) =>
         if update.cond.exists(!_.evaluate(acc)) then acc
         else acc * update.accSign + update.c
       )
+
+    /*
+      1. acc = acc + 1 if acc < 3633
+      2. acc = 6574 - acc
+      3. acc = acc + -554
+
+      3. [[2026, 2026]] = acc + -554 // Add 554 to all ranges
+      2. [[2580, 2580]] = 6574 - acc // 6574 - acc = 2580, 2580 - 6574 = -acc, -(2580 - 6574) = acc
+      1. [[3994,3994]] = acc + 1 if acc < 3633 // 3994 = acc + 1 if acc < 3633, acc = 3993 NOT < 3633, [3994]
+     */
+    def unwind(before: Ranges, upt: Update): Ranges =
+      upt.cond match
+        case Some(cond) =>
+          cond match
+            case Cond.GreaterThan(n) => ???
+            case Cond.LessThan(n)    => ???
+        case None       =>
+          upt.accSign match
+            case -1 => ???
+            case 1  => ???
 
     // Idea: I think we need to keep track of ranges and maybe do dynamic programming because we could
     def inverse(target: Long): Long =
