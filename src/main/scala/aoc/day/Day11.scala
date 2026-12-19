@@ -20,6 +20,9 @@ object Day11 extends Day:
     def evaluate(acc: Long): Boolean = this match
       case Cond.GreaterThan(n) => acc > n
       case Cond.LessThan(n)    => acc < n
+    def inverse: Cond                = this match
+      case Cond.GreaterThan(n) => Cond.LessThan(n + 1)
+      case Cond.LessThan(n)    => Cond.GreaterThan(n - 1)
 
   case class Update(accSign: Int, c: Long, cond: Option[Cond])
 
@@ -48,8 +51,38 @@ object Day11 extends Day:
     yield Update(accSign, c, cond)
   end Update
 
-  case class Range(from: Long, to: Long)
-  case class Ranges(nonOverlapping: List[Range])
+  // Inclusive [from, to]
+  case class Range(from: Long, to: Long):
+    def map(f: Long => Long): Range       =
+      val a = f(from)
+      val b = f(to)
+      Range(a.min(b), a.max(b))
+    def filter(cond: Cond): Option[Range] =
+      val res = cond match
+        case Cond.GreaterThan(n) =>
+          Range(from.max(n + 1), to)
+        case Cond.LessThan(n)    =>
+          Range(from, to.min(n - 1))
+      Option.when(res.from <= res.to)(res)
+    def size: Long                        = to - from + 1
+
+  case class Ranges private (nonOverlapping: List[Range]):
+    def map(f: Long => Long): Ranges = Ranges.make(nonOverlapping.map(_.map(f)))
+    def filter(cond: Cond): Ranges   = Ranges.make(nonOverlapping.flatMap(_.filter(cond)))
+    def union(other: Ranges): Ranges = Ranges.make(nonOverlapping ++ other.nonOverlapping)
+    def size: Long                   = nonOverlapping.map(_.size).sum
+
+    override def toString: String = nonOverlapping.map(r => s"[${r.from}, ${r.to}]").mkString(", ")
+  object Ranges:
+    def make(ranges: List[Range]): Ranges =
+      ranges.sortBy(x => x.from -> x.to) match
+        case Nil          => Ranges(Nil)
+        case head :: tail =>
+          val res = tail.foldLeft(head -> List.empty[Range]) { case ((curr, acc), r) =>
+            if r.from > curr.to + 1 then (r, curr :: acc)
+            else Range(curr.from, curr.to.max(r.to)) -> acc
+          }
+          Ranges((res._1 :: res._2).reverse)
 
   case class Program(updates: List[Update]):
     def run(start: Long): Long =
@@ -67,96 +100,27 @@ object Day11 extends Day:
       2. [[2580, 2580]] = 6574 - acc // 6574 - acc = 2580, 2580 - 6574 = -acc, -(2580 - 6574) = acc
       1. [[3994,3994]] = acc + 1 if acc < 3633 // 3994 = acc + 1 if acc < 3633, acc = 3993 NOT < 3633, [3994]
      */
-    def unwind(before: Ranges, upt: Update): Ranges =
-      upt.cond match
-        case Some(cond) =>
-          cond match
-            case Cond.GreaterThan(n) => ???
-            case Cond.LessThan(n)    => ???
-        case None       =>
-          upt.accSign match
-            case -1 => ???
-            case 1  => ???
+    def unwind(after: Ranges, update: Update): Ranges =
+      val before = after.map(i => (i - update.c) * update.accSign)
+      update.cond match
+        case Some(cond) => before.filter(cond).union(after.filter(cond.inverse))
+        case None       => before
 
-    // Idea: I think we need to keep track of ranges and maybe do dynamic programming because we could
     def inverse(target: Long): Long =
-
-      updates.reverse.foldLeft(target)((t, update) =>
-        update match
-          // prevAcc * accSign + c = t =>
-          // prevAcc               = (t - c)/accSign
-          case Update(accSign, c, None) => (t - c) / accSign
-
-          // prevAcc * accSign + c if prevAcc > n
-          // we branch, either prevAcc > n or not
-          // 1. prevAcc > n
-          // 2. prevAcc <= n
-          case Update(accSign, c, Some(GreaterThan(n))) =>
-            ???
-          case _                                        => ???
-      )
+      updates.reverse.foldLeft(Ranges.make(List(Range(target, target))))(unwind).size
   end Program
-
-  /*
-  acc = 4105 - acc
-  2124 - 4 = acc if acc < 2123 // 2120, or acc >= 2123 and target = 2124
-  1539 + 585 = acc // 2124
-  3894 - 2355 = acc // 1539
-
-  (2355 only valid branch)
-
-  4709 - 2354 = 2355 if acc > 2354   4709 - 2355 = acc if acc > 2354 // 2354 - invalid, so only 2355 branch valid
-  3082 - 728 = acc // 2354          3081 - 728 = acc // 2355
-  6192 - 3110 = acc // 3082         6192 - 3111 = acc // 3081
-  3632 - 522 = acc // 3110          3633 - 522 = acc // 3111
-  3633 - 1 = acc if acc < 3633 // 3632
-  6574 - 2941 = acc // 3633
-  2387 + 554 = acc // 2941
-  4413 - 2026 = acc // 2387
-   */
 
   object Program:
     val parse = Update.parseUpdate.lines.map(Program.apply)
 
-    def solutions(updates: List[Update], target: Long): Long = updates match
-      case Nil          => 1
-      case head :: tail =>
-        head match
-          // prevAcc * accSign + c = t =>
-          // prevAcc               = (t - c)/accSign
-          case Update(accSign, c, None)                 => solutions(tail, (target - c) / accSign)
-          case Update(accSign, c, Some(GreaterThan(n))) =>
-            // prevAcc * accSign + c if prevAcc > n
-            // we branch, either prevAcc > n or not
-            // 1. prevAcc > n
-            // 2. prevAcc <= n, then we just skip the operation as it is noop
-            val prevAcc = (target - c) / accSign
-            ???
-          case Update(accSign, c, Some(LessThan(n)))    => ???
-
   // What output do we get if input is 2026?
-  // I actually just solved it by copying the code and running it :P
+  // I initially just solved it by copying the code and running it :P
   def part1(program: P): P1 =
     program.run(2026)
 
   // Which inputs result in 2026?
   def part2(program: P): P2 =
-    program.run(415)
-
-  /*
-    acc = acc + 48 if acc < 460
-    acc = 1538 - acc
-    acc = 2109 - acc if acc > 1055
-    acc = acc + 513
-    acc = acc + -8 if acc > 1554
-    acc = 3937 - acc
-    acc = 4773 - acc if acc > 2385
-    acc = acc + 1 if acc > 2380
-    acc = 4765 - acc if acc < 2382
-    acc = acc + -1 if acc < 2384
-    4769 - 2385 = acc (if acc < 2385) // 2384 if acc < 2385, or 2385
-    2026 + 359 = acc // 2385
-   */
+    program.inverse(2026)
 
   val parser = Program.parse
 
@@ -178,6 +142,6 @@ object Day11 extends Day:
       3545L,
       40L
     ),
-    Puzzle(puzzleInput, 49492139L)
+    Puzzle(puzzleInput, 49492139L, 190619905590320L)
   )
 end Day11
